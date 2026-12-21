@@ -1,0 +1,12 @@
+{
+  "version": "v17-fp32-20261221",
+  "parameters": 22592740,
+  "active_parameters": 14204132,
+  "word_buckets": 65536,
+  "ngram_buckets": 65536,
+  "max_word_chars": 32,
+  "max_seq_words": 256,
+  "max_ngrams_per_word": 48,
+  "model_file": "model/model.onnx",
+  "model_bytes": 90926549
+}

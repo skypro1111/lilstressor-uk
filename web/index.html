@@ -1,0 +1,988 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Український акцентуатор — наголоси в браузері</title>
+<meta name="description" content="Чисто нейромережева розстановка наголосів в українських текстах із розрізненням омографів за контекстом. Модель працює просто у вашому браузері: текст нікуди не надсилається.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%232a44c7'/%3E%3Cpath d='M18.6 6.5 L14.5 12.2' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ctext x='16' y='24.5' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-size='15' font-weight='700'%3Eа%3C/text%3E%3C/svg%3E">
+<style>
+/* Every colour of the page is one of these; the dark scheme only redefines them. */
+:root {
+  color-scheme: light dark;
+  --page: #eef1f5;           /* behind everything */
+  --surface: #ffffff;        /* the panels */
+  --field: #e8ecf2;          /* the text field, choice tiles, tracks */
+  --line: #d2d8e1;           /* hairlines */
+  --edge: #77818f;           /* outlines of controls */
+  --ink: #12161c;
+  --muted: #525c6b;
+  --accent: #2a44c7;         /* the main button, and focus */
+  --accent-deep: #1e339c;
+  --on-accent: #ffffff;
+  --good: #17734a;           /* a finished loading stage */
+  --warn: #b25c00;           /* close top-2 ambiguity highlight */
+  --mark-bg: rgba(42, 68, 199, 0.12);
+  --shade: rgba(20, 30, 50, 0.13);
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0f1216;
+    --surface: #181c23;
+    --field: #232935;
+    --line: #2e3642;
+    --edge: #808a99;
+    --ink: #e8ecf2;
+    --muted: #a3acba;
+    --accent: #9fb2ff;
+    --accent-deep: #bcc9ff;
+    --on-accent: #0c1433;
+    --good: #6fd3a3;
+    --warn: #f0b254;
+    --mark-bg: rgba(159, 178, 255, 0.16);
+    --shade: rgba(0, 0, 0, 0.45);
+  }
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 16px/1.5 var(--sans);
+}
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+
+.page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: clamp(1.75rem, 6vw, 4rem) clamp(1rem, 4vw, 1.5rem) 3.5rem;
+}
+
+/* --- header --- */
+.intro svg { display: block; width: 2.25rem; height: 2.25rem; margin-bottom: 1rem; color: var(--ink); }
+h1 {
+  margin: 0;
+  font: 750 clamp(1.7rem, 5.6vw, 2.6rem)/1.12 var(--sans);
+  letter-spacing: -0.03em;
+}
+h1 span { font-size: 0.66em; font-weight: 300; letter-spacing: -0.01em; white-space: nowrap; color: var(--muted); }
+.intro p { max-width: 38rem; margin: 0.9rem 0 0; color: var(--muted); }
+.intro strong { font-weight: 600; color: var(--ink); }
+
+/* --- raised sheet panels --- */
+.card, .result {
+  background: var(--surface);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px var(--shade), 0 16px 36px -20px var(--shade);
+}
+.card { margin-top: 1.75rem; padding: 1.25rem; }
+textarea {
+  display: block;
+  width: 100%;
+  min-height: 8.5rem;
+  padding: 0.95rem 1.05rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--field);
+  font-size: 1.125rem;
+  line-height: 1.55;
+  resize: vertical;
+}
+textarea:focus-visible { outline-offset: 0; }
+
+.helper { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.7rem; }
+.helper span { flex: 1 1 15rem; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
+
+/* A row of buttons under its label. */
+.row { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 1.1rem; }
+.row > span { flex: 0 0 100%; margin-bottom: 0.1rem; }
+.row > span, .controls label, dt { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.row > button, .ghost-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.25rem;
+  padding: 0 0.78rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.88rem;
+  white-space: nowrap;
+  transition: background-color 0.15s, box-shadow 0.15s;
+}
+.row > button:hover:enabled, .ghost-btn:hover:enabled { box-shadow: inset 0 0 0 1px var(--edge); }
+.row > button:disabled, .ghost-btn:disabled { color: var(--muted); opacity: 0.55; }
+.ghost-btn { box-shadow: inset 0 0 0 1px var(--edge); }
+
+/* Choice tiles with square state box (matching tts.skravchenko.dev) */
+.row > button[aria-pressed] { background: var(--field); box-shadow: none; }
+.row > button[aria-pressed]:hover:enabled { box-shadow: inset 0 0 0 1px var(--edge); }
+.row > button[aria-pressed]::before {
+  content: "";
+  width: 0.48rem;
+  height: 0.48rem;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.5;
+}
+.row > button[aria-pressed="true"], .row > button[aria-pressed="true"]:hover:enabled {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.row > button[aria-pressed="true"]::before { background: currentColor; opacity: 1; }
+
+/* Category tabs & examples */
+.ex-row { margin-top: 0.55rem; }
+.ex-row > button { font-size: 0.85rem; }
+.ex-row > button.active-ex {
+  background: var(--mark-bg);
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+  color: var(--ink);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.2rem;
+  margin: 1.25rem -1.25rem -1.25rem;
+  padding: 1rem 1.25rem 1.2rem;
+  border-top: 1px solid var(--line);
+}
+.check-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+.check-opt input { width: 1rem; height: 1rem; accent-color: var(--accent); cursor: pointer; }
+
+#run {
+  min-width: 11.5rem;
+  min-height: 2.9rem;
+  margin-left: auto;
+  padding: 0 1.5rem;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1rem;
+  font-weight: 650;
+}
+#run:hover:enabled { background: var(--accent-deep); }
+#run:disabled { background: var(--field); color: var(--muted); }
+
+/* --- status and loading stages --- */
+.state { margin-top: 1.1rem; padding: 0 0.25rem; }
+#status { min-height: 1.5em; margin: 0; font-size: 0.95rem; }
+.track { display: block; height: 4px; overflow: hidden; border-radius: 1px; background: var(--line); }
+.track > * { display: block; width: 0; height: 100%; background: var(--ink); }
+#stages { display: grid; gap: 0.1rem; margin: 0.8rem 0 0; padding: 0; list-style: none; font-size: 0.86rem; color: var(--muted); }
+#stages li {
+  display: grid;
+  grid-template-columns: 1.15rem 10.5rem minmax(2rem, 1fr) 11.5rem;
+  align-items: center;
+  column-gap: 0.5rem;
+  min-height: 1.9rem;
+}
+#stages li > * { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#stages li > :first-child { font-family: var(--mono); }
+#stages li > :last-child { text-align: right; font-variant-numeric: tabular-nums; }
+#stages .run { color: var(--ink); }
+#stages .done > :first-child { color: var(--good); }
+#stages .track > * { background: var(--muted); }
+#stages .run .busy { width: 34%; animation: sweep 1.3s ease-in-out infinite; }
+#stages .done .track > * { width: 100%; background: var(--good); }
+@keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+
+/* --- result card --- */
+.result { margin-top: 1.4rem; padding: 1.2rem 1.25rem 1rem; }
+.result-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.75rem;
+}
+.result-head span { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
+.result-text {
+  padding: 1rem 1.1rem;
+  border-radius: 8px;
+  background: var(--field);
+  font-size: 1.22rem;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sv {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+  background: var(--mark-bg);
+  border-radius: 3px;
+  padding: 0 0.04em;
+}
+.result-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
+
+/* --- inline report panel --- */
+.report-panel {
+  margin-top: 0.85rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.report-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.report-head strong { font-size: 0.88rem; font-weight: 600; }
+.report-close {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.15rem;
+  line-height: 1;
+  padding: 0.15rem 0.35rem;
+  border-radius: 4px;
+}
+.report-close:hover { color: var(--ink); background: var(--field); }
+.report-hint { margin: 0.3rem 0 0; font-size: 0.82rem; color: var(--muted); }
+.report-words { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
+.report-word {
+  min-height: 2rem;
+  padding: 0.15rem 0.6rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 0.88rem;
+}
+.report-word:hover { box-shadow: inset 0 0 0 1px var(--edge); }
+.report-word[aria-pressed="true"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--warn);
+  font-weight: 600;
+}
+.report-fixes { display: grid; gap: 0.45rem; margin-top: 0.65rem; }
+.report-fix-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 0.84rem;
+}
+.report-fix-row > span { color: var(--muted); margin-right: 0.2rem; }
+.report-opt {
+  min-height: 1.85rem;
+  padding: 0.1rem 0.55rem;
+  border: 0;
+  border-radius: 5px;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 0.86rem;
+}
+.report-opt:hover { box-shadow: inset 0 0 0 1px var(--edge); }
+.report-opt[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.report-note {
+  display: block;
+  width: 100%;
+  margin-top: 0.65rem;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 0.9rem;
+}
+.report-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+.report-status { font-size: 0.82rem; color: var(--muted); }
+.report-status.ok { color: var(--good); font-weight: 600; }
+.report-status.err { color: var(--warn); font-weight: 600; }
+#report-send {
+  min-height: 2.25rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+#report-send:hover:enabled { background: var(--accent-deep); }
+#report-send:disabled { background: var(--field); color: var(--muted); }
+
+dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem 1.2rem; margin: 1.1rem 0 0; }
+dt { font-size: 0.76rem; }
+dd { margin: 0.15rem 0 0; font: 0.9rem var(--mono); }
+
+details { margin-top: 0.85rem; }
+summary { padding: 0.55rem 0; font-size: 0.88rem; color: var(--muted); cursor: pointer; }
+summary:hover { color: var(--ink); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
+.wchip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.24rem 0.55rem;
+  border-radius: 6px;
+  background: var(--field);
+  font-size: 0.85rem;
+}
+.wchip .p { font: 0.76rem var(--mono); color: var(--muted); }
+.wchip.ambig {
+  box-shadow: inset 0 0 0 1.5px var(--warn);
+  background: var(--surface);
+}
+.wchip.ambig .p { color: var(--warn); font-weight: 600; }
+
+/* --- facts and footer --- */
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.25rem; margin-top: 2.4rem; }
+.facts div { padding-left: 0.9rem; border-left: 2px solid var(--line); }
+.facts b { display: block; font: 500 1.4rem/1.25 var(--mono); letter-spacing: -0.03em; white-space: nowrap; }
+.facts span { display: block; margin-top: 0.2rem; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
+footer { max-width: 40rem; margin-top: 2rem; font-size: 0.88rem; color: var(--muted); }
+footer p { margin: 0 0 0.75rem; }
+footer a { color: var(--accent); }
+code {
+  padding: 0.1em 0.36em;
+  border-radius: 4px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink);
+  font: 0.92em var(--mono);
+  white-space: nowrap;
+}
+
+@media (max-width: 40rem) {
+  .card { padding: 1rem; }
+  textarea { min-height: 9.5rem; padding: 0.85rem 0.9rem; font-size: 1.0625rem; }
+  .controls { margin: 1.1rem -1rem -1rem; padding: 0.9rem 1rem 1rem; }
+  #run { flex: 1 0 100%; margin-left: 0; }
+  #stages li { grid-template-columns: 1.15rem minmax(0, 1fr) auto; row-gap: 0.2rem; padding: 0.3rem 0; }
+  #stages .track { grid-area: 2 / 1 / 3 / -1; }
+  .result { padding: 1rem 1rem 0.85rem; }
+  dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .facts { grid-template-columns: 1fr; gap: 0.75rem; }
+  .facts div { display: flex; align-items: baseline; gap: 0.9rem; }
+  .facts b { flex: 0 0 8.8rem; font-size: 1.2rem; }
+  .facts span { margin: 0; }
+}
+@media (pointer: coarse) {
+  .row > button, .ghost-btn { min-height: 2.65rem; padding: 0 0.9rem; }
+  summary { padding: 0.75rem 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  #stages .run .busy { width: 100%; opacity: 0.4; }
+}
+</style>
+</head>
+<body>
+<main class="page">
+  <header class="intro">
+    <svg viewBox="0 0 36 36" fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="32" height="32" rx="8" stroke="currentColor" stroke-width="2.2"/>
+      <path d="M21 8.5 L16.2 14.2" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M12.5 26.5 L18 16 L23.5 26.5 M14.6 22.8 H21.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <h1>Український акцентуатор <span>у браузері</span></h1>
+    <p>Чисто нейромережева розстановка наголосів із контекстним розрізненням омографів — без словників, без Stanza і без зовнішньої передобробки. <strong>Модель працює просто у вашому браузері: текст нікуди не надсилається.</strong></p>
+  </header>
+
+  <section class="card" aria-label="Введення тексту">
+    <textarea id="input" spellcheck="false" aria-label="Український текст для розстановки наголосів" placeholder="Введіть український текст або оберіть приклад нижче…">У тумані над річкою темнів кам’яний замок, а на залізній хвіртці скрипів кований замок.</textarea>
+
+    <div class="helper">
+      <span>Натисніть <code>Ctrl</code>+<code>Enter</code> (або <code>⌘</code>+<code>Enter</code>), щоб миттєво розставити наголоси.</span>
+      <button type="button" id="clear" class="ghost-btn">Очистити</button>
+    </div>
+
+    <div class="row" id="format-row" role="group" aria-label="Формат наголосу">
+      <span>Формат позначення</span>
+      <button type="button" data-mode="acute" aria-pressed="true">Акут (ма́ма)</button>
+      <button type="button" data-mode="plus_after" aria-pressed="false">Плюс після (ма+ма)</button>
+      <button type="button" data-mode="plus_before" aria-pressed="false">Плюс перед (м+ама)</button>
+    </div>
+
+    <div class="row" id="cat-row" role="group" aria-label="Категорії прикладів">
+      <span>Приклади (40 нових речень поза датасетом і бенчмарками)</span>
+    </div>
+    <div class="row ex-row" id="ex-row" role="group" aria-label="Приклади обраної категорії"></div>
+
+    <div class="controls">
+      <label class="check-opt">
+        <input type="checkbox" id="live-mode" checked>
+        Оновлювати на льоту під час вводу
+      </label>
+      <button type="button" id="run" disabled>Завантаження…</button>
+    </div>
+  </section>
+
+  <div class="state" aria-live="polite">
+    <p id="status">Завантаження…</p>
+    <ul id="stages"></ul>
+  </div>
+
+  <section class="result" id="result-card" hidden aria-label="Результат">
+    <div class="result-head">
+      <span>Результат (наголошені голосні підсвічені)</span>
+      <div class="result-actions">
+        <button type="button" id="report-toggle" class="ghost-btn">Повідомити про помилку</button>
+        <button type="button" id="copy" class="ghost-btn">Копіювати</button>
+      </div>
+    </div>
+    <div class="result-text" id="result-text"></div>
+
+    <div class="report-panel" id="report-panel" hidden>
+      <div class="report-head">
+        <strong>Повідомити про неправильний наголос</strong>
+        <button type="button" id="report-close" class="report-close" aria-label="Закрити">×</button>
+      </div>
+      <p class="report-hint">Клікніть проблемне слово (і за бажанням оберіть правильний варіант) або просто надішліть речення як є.</p>
+      <div class="report-words" id="report-words"></div>
+      <div class="report-fixes" id="report-fixes" hidden></div>
+      <input type="text" id="report-note" class="report-note" maxlength="400" placeholder="Коментар або правильний варіант (необов’язково)">
+      <div class="report-foot">
+        <span class="report-status" id="report-status">Надсилається лише цей приклад після натискання кнопки.</span>
+        <button type="button" id="report-send">Надіслати</button>
+      </div>
+    </div>
+
+    <dl>
+      <div><dt>Час інференсу</dt><dd id="m-time">—</dd></div>
+      <div><dt>Українських слів</dt><dd id="m-words">—</dd></div>
+      <div><dt>Швидкість</dt><dd id="m-wps">—</dd></div>
+      <div><dt>Виконання</dt><dd id="m-runtime">—</dd></div>
+    </dl>
+
+    <details id="details-box">
+      <summary>Впевненість по словах і альтернативи (омографи підсвічені)</summary>
+      <div class="chips" id="word-chips"></div>
+    </details>
+  </section>
+
+  <section class="facts" aria-label="Характеристики моделі">
+    <div><b id="f-params">22 592 740</b><span>параметрів (8 шарів DiffAttn + Multi-Scale RoPE + LocalConv)</span></div>
+    <div><b id="f-size">90.9 МБ</b><span>повна FP32 ONNX у кеші браузера, без жодних словників</span></div>
+    <div><b>80.94% / 92.9%</b><span>UNLP 2025 (Official Macro-F1 / омографи; 87.4% PR#3, 97.1% слова, 99.5% однозначні)</span></div>
+  </section>
+
+  <footer>
+    <p>Перший запуск завантажує WASM-рушій та повну FP32-модель (~102 МБ разом) і зберігає їх у кеші браузера; наступні візити стартують миттєво навіть офлайн.</p>
+    <p>Один прохід без авторегресії, 100% збереження пунктуації, регістру й пробілів. Код та ваги: <a href="https://github.com/skypro1111/lilstressor-uk">GitHub</a> · <a href="https://huggingface.co/skypro1111/lilstressor-uk">Hugging Face</a> · інші демо: <a href="https://normalize.skravchenko.dev/">normalize.skravchenko.dev</a> · <a href="https://tts.skravchenko.dev/">tts.skravchenko.dev</a>.</p>
+  </footer>
+</main>
+
+<script src="examples.js?v=1"></script>
+<script>
+(() => {
+  "use strict";
+
+  const at = (id) => document.getElementById(id);
+  const inputEl = at("input");
+  const runBtn = at("run");
+  const clearBtn = at("clear");
+  const copyBtn = at("copy");
+  const reportToggleBtn = at("report-toggle");
+  const reportPanel = at("report-panel");
+  const reportCloseBtn = at("report-close");
+  const reportWordsEl = at("report-words");
+  const reportFixesEl = at("report-fixes");
+  const reportNoteEl = at("report-note");
+  const reportStatusEl = at("report-status");
+  const reportSendBtn = at("report-send");
+  const liveEl = at("live-mode");
+  const statusEl = at("status");
+  const stagesEl = at("stages");
+  const resultCard = at("result-card");
+  const resultText = at("result-text");
+  const wordChips = at("word-chips");
+  const catRow = at("cat-row");
+  const exRow = at("ex-row");
+  const formatBtns = Array.from(document.querySelectorAll("#format-row button[data-mode]"));
+
+  const stages = [
+    { key: "engine", label: "Рушій ONNX WASM", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
+    { key: "model", label: "Модель stressor v17", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
+    { key: "compile", label: "Ініціалізація", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
+  ];
+  const stageMap = new Map(stages.map((s) => [s.key, s]));
+  const stageNodes = new Map();
+
+  for (const s of stages) {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>·</span><span>${s.label}</span><span class="track"><span></span></span><span></span>`;
+    stagesEl.appendChild(li);
+    stageNodes.set(s.key, {
+      li,
+      mark: li.children[0],
+      fill: li.children[2].firstElementChild,
+      meta: li.children[3],
+    });
+  }
+
+  function fmtMB(bytes) {
+    return (bytes / 1e6).toFixed(1) + " МБ";
+  }
+
+  function drawStage(s) {
+    const n = stageNodes.get(s.key);
+    n.li.className = s.state === "run" ? "run" : s.state === "done" ? "done" : "";
+    if (s.state === "wait") {
+      n.mark.textContent = "·";
+      n.fill.className = "";
+      n.fill.style.width = "0";
+      n.meta.textContent = "";
+    } else if (s.state === "run") {
+      n.mark.textContent = "›";
+      if (s.total > 0 && s.received > 0) {
+        n.fill.className = "";
+        n.fill.style.width = Math.min(100, (s.received / s.total) * 100).toFixed(1) + "%";
+        n.meta.textContent = `${fmtMB(s.received)} / ${fmtMB(s.total)}`;
+      } else {
+        n.fill.className = "busy";
+        n.fill.style.width = "";
+        const sec = s.started ? ((performance.now() - s.started) / 1000).toFixed(1) + " с" : "";
+        n.meta.textContent = sec;
+      }
+    } else if (s.state === "done") {
+      n.mark.textContent = "✓";
+      n.fill.className = "";
+      n.fill.style.width = "100%";
+      if (s.cached) n.meta.textContent = `з кешу (${fmtMB(s.total)})`;
+      else if (s.total > 0) n.meta.textContent = `${fmtMB(s.total)} · ${(s.elapsed / 1000).toFixed(1)} с`;
+      else n.meta.textContent = `${(s.elapsed / 1000).toFixed(2)} с`;
+    }
+  }
+
+  function updateStage(msg) {
+    const s = stageMap.get(msg.key);
+    if (!s) return;
+    if (msg.state === "run" && s.state !== "run") s.started = performance.now();
+    if (msg.state === "done" && s.state !== "done") s.elapsed = s.started ? performance.now() - s.started : 0;
+    s.state = msg.state;
+    if (typeof msg.received === "number") s.received = msg.received;
+    if (typeof msg.total === "number") s.total = msg.total;
+    if (typeof msg.cached === "boolean") s.cached = msg.cached;
+    drawStage(s);
+  }
+
+  // --- state ---
+  let ready = false;
+  let mode = "acute";
+  let requestId = 0;
+  let lastStressed = "";
+  let lastResult = null;
+  let activeThreads = 1;
+  let debounceTimer = null;
+  let activeCatId = (window.STRESSOR_EXAMPLES && window.STRESSOR_EXAMPLES[0].id) || "lex";
+  let activeExampleText = "";
+  const UK_VOWELS = new Set(["а", "е", "є", "и", "і", "ї", "о", "у", "ю", "я", "А", "Е", "Є", "И", "І", "Ї", "О", "У", "Ю", "Я"]);
+  // Map<detailIndex, number | null | undefined>: key present => word flagged; value => chosen vowel idx (or null for unstressed, undefined if unspecified)
+  const reportSelections = new Map();
+  let reportedKey = "";
+
+  // --- format selector ---
+  function chooseMode(next) {
+    mode = next;
+    for (const b of formatBtns) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
+    if (ready && inputEl.value.trim()) triggerStress();
+  }
+  for (const b of formatBtns) b.addEventListener("click", () => chooseMode(b.dataset.mode));
+
+  // --- categories & examples ---
+  const categories = window.STRESSOR_EXAMPLES || [];
+  function renderCategories() {
+    for (const cat of categories) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = `${cat.name} (${cat.items.length})`;
+      btn.dataset.cat = cat.id;
+      btn.setAttribute("aria-pressed", String(cat.id === activeCatId));
+      btn.addEventListener("click", () => {
+        activeCatId = cat.id;
+        for (const el of catRow.querySelectorAll("button[data-cat]")) {
+          el.setAttribute("aria-pressed", String(el.dataset.cat === activeCatId));
+        }
+        renderExamples();
+      });
+      catRow.appendChild(btn);
+    }
+    renderExamples();
+  }
+
+  function renderExamples() {
+    exRow.innerHTML = "";
+    const cat = categories.find((c) => c.id === activeCatId);
+    if (!cat) return;
+    for (const item of cat.items) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = item.label;
+      if (item.text === activeExampleText) btn.className = "active-ex";
+      btn.addEventListener("click", () => {
+        activeExampleText = item.text;
+        inputEl.value = item.text;
+        for (const el of exRow.querySelectorAll("button")) el.className = "";
+        btn.className = "active-ex";
+        if (ready) triggerStress();
+      });
+      exRow.appendChild(btn);
+    }
+  }
+  renderCategories();
+
+  // --- rendering highlighted output ---
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function renderHighlighted(clean, details, curMode) {
+    const posSet = new Set();
+    for (const d of details) {
+      if (d.stressIdx !== null && d.stressIdx >= 0) posSet.add(d.start + d.stressIdx);
+    }
+    let html = "";
+    for (let i = 0; i < clean.length; i++) {
+      const ch = escapeHtml(clean[i]);
+      if (posSet.has(i)) {
+        if (curMode === "plus_after") html += `<span class="sv">${ch}+</span>`;
+        else if (curMode === "plus_before") html += `<span class="sv">+${ch}</span>`;
+        else html += `<span class="sv">${ch}\u0301</span>`;
+      } else {
+        html += ch;
+      }
+    }
+    return html;
+  }
+
+  function markWord(surface, idx) {
+    if (idx === null || idx < 0 || idx >= surface.length) return surface;
+    return surface.slice(0, idx + 1) + "\u0301" + surface.slice(idx + 1);
+  }
+
+  function renderWordChips(details) {
+    wordChips.innerHTML = "";
+    const multi = details.filter((d) => d.multisyllabic && d.stressIdx !== null);
+    for (const d of multi) {
+      const span = document.createElement("span");
+      const isAmbig = d.confidence < 0.96 && d.top2 && d.top2.length >= 2 && d.top2[1].prob >= 0.04;
+      span.className = isAmbig ? "wchip ambig" : "wchip";
+      const main = markWord(d.surface, d.stressIdx);
+      const pct = (d.confidence * 100).toFixed(d.confidence > 0.995 ? 0 : 1) + "%";
+      let altStr = "";
+      if (isAmbig) {
+        const alt = d.top2[1];
+        const altWord = alt.idx >= 0 ? markWord(d.surface, alt.idx) : d.surface;
+        altStr = ` · ${altWord} ${(alt.prob * 100).toFixed(1)}%`;
+      }
+      span.innerHTML = `<span>${escapeHtml(main)}</span><span class="p">${pct}${escapeHtml(altStr)}</span>`;
+      wordChips.appendChild(span);
+    }
+  }
+
+  // --- inference trigger ---
+  function triggerStress() {
+    if (!ready) return;
+    const text = inputEl.value;
+    if (!text.trim()) {
+      resultCard.hidden = true;
+      return;
+    }
+    requestId++;
+    worker.postMessage({
+      type: "stress",
+      id: requestId,
+      text,
+      mode,
+      includeMono: false,
+    });
+  }
+
+  runBtn.addEventListener("click", triggerStress);
+  clearBtn.addEventListener("click", () => {
+    inputEl.value = "";
+    activeExampleText = "";
+    for (const el of exRow.querySelectorAll("button")) el.className = "";
+    resultCard.hidden = true;
+    inputEl.focus();
+  });
+
+  function resetReportPanel() {
+    reportSelections.clear();
+    reportNoteEl.value = "";
+    reportFixesEl.innerHTML = "";
+    reportFixesEl.hidden = true;
+    reportStatusEl.className = "report-status";
+    reportStatusEl.textContent = "Надсилається лише цей приклад після натискання кнопки.";
+    reportSendBtn.disabled = false;
+    reportSendBtn.textContent = "Надіслати";
+  }
+
+  function renderReportFixes() {
+    reportFixesEl.innerHTML = "";
+    if (!lastResult || reportSelections.size === 0) {
+      reportFixesEl.hidden = true;
+      return;
+    }
+    for (const [dIdx, chosen] of reportSelections.entries()) {
+      const d = lastResult.details[dIdx];
+      if (!d) continue;
+      const row = document.createElement("div");
+      row.className = "report-fix-row";
+      const lbl = document.createElement("span");
+      lbl.textContent = `${markWord(d.surface, d.stressIdx)} →`;
+      row.appendChild(lbl);
+
+      const vowelIdxs = [];
+      for (let i = 0; i < d.surface.length; i++) {
+        if (UK_VOWELS.has(d.surface[i])) vowelIdxs.push(i);
+      }
+      for (const vi of vowelIdxs) {
+        if (vi === d.stressIdx) continue;
+        const opt = document.createElement("button");
+        opt.type = "button";
+        opt.className = "report-opt";
+        opt.textContent = markWord(d.surface, vi);
+        opt.setAttribute("aria-pressed", String(chosen === vi));
+        opt.addEventListener("click", () => {
+          reportSelections.set(dIdx, chosen === vi ? undefined : vi);
+          renderReportFixes();
+        });
+        row.appendChild(opt);
+      }
+      const noStress = document.createElement("button");
+      noStress.type = "button";
+      noStress.className = "report-opt";
+      noStress.textContent = "без наголосу";
+      noStress.setAttribute("aria-pressed", String(chosen === null));
+      noStress.addEventListener("click", () => {
+        reportSelections.set(dIdx, chosen === null ? undefined : null);
+        renderReportFixes();
+      });
+      row.appendChild(noStress);
+
+      reportFixesEl.appendChild(row);
+    }
+    reportFixesEl.hidden = false;
+  }
+
+  function renderReportWords() {
+    reportWordsEl.innerHTML = "";
+    if (!lastResult) return;
+    lastResult.details.forEach((d, dIdx) => {
+      if (!d.multisyllabic) return;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "report-word";
+      btn.textContent = markWord(d.surface, d.stressIdx);
+      btn.setAttribute("aria-pressed", String(reportSelections.has(dIdx)));
+      btn.addEventListener("click", () => {
+        if (reportSelections.has(dIdx)) reportSelections.delete(dIdx);
+        else reportSelections.set(dIdx, undefined);
+        btn.setAttribute("aria-pressed", String(reportSelections.has(dIdx)));
+        renderReportFixes();
+      });
+      reportWordsEl.appendChild(btn);
+    });
+  }
+
+  reportToggleBtn.addEventListener("click", () => {
+    if (!lastResult) return;
+    const willOpen = reportPanel.hidden;
+    reportPanel.hidden = !willOpen;
+    if (willOpen) {
+      const curKey = `${lastResult.clean}|||${lastResult.stressed}`;
+      if (reportedKey !== curKey) {
+        resetReportPanel();
+      }
+      renderReportWords();
+      renderReportFixes();
+    }
+  });
+
+  reportCloseBtn.addEventListener("click", () => {
+    reportPanel.hidden = true;
+  });
+
+  reportSendBtn.addEventListener("click", async () => {
+    if (!lastResult) return;
+    const corrections = [];
+    for (const [dIdx, chosen] of reportSelections.entries()) {
+      const d = lastResult.details[dIdx];
+      if (!d) continue;
+      const item = {
+        word_index: dIdx,
+        surface: d.surface,
+        pred_idx: d.stressIdx,
+        pred: markWord(d.surface, d.stressIdx),
+      };
+      if (chosen !== undefined) {
+        item.expected_idx = chosen;
+        item.expected = chosen === null ? d.surface : markWord(d.surface, chosen);
+      }
+      corrections.push(item);
+    }
+    const payload = {
+      v: "v17-fp32",
+      clean: lastResult.clean.slice(0, 2000),
+      stressed: lastResult.stressed.slice(0, 2400),
+      mode,
+      corrections,
+      note: reportNoteEl.value.trim().slice(0, 400),
+    };
+
+    reportSendBtn.disabled = true;
+    reportSendBtn.textContent = "Надсилаємо…";
+    reportStatusEl.className = "report-status";
+    reportStatusEl.textContent = "Зберігаємо репорт…";
+
+    try {
+      const res = await fetch("/api/report", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (res.ok) {
+        reportedKey = `${lastResult.clean}|||${lastResult.stressed}`;
+        reportSendBtn.textContent = "Надіслано ✓";
+        reportStatusEl.className = "report-status ok";
+        reportStatusEl.textContent = "Дякуємо! Приклад збережено для покращення моделі.";
+      } else if (res.status === 429) {
+        reportSendBtn.disabled = false;
+        reportSendBtn.textContent = "Надіслати";
+        reportStatusEl.className = "report-status err";
+        reportStatusEl.textContent = "Забагато запитів — спробуйте за хвилину.";
+      } else {
+        throw new Error(`HTTP ${res.status}`);
+      }
+    } catch {
+      reportSendBtn.disabled = false;
+      reportSendBtn.textContent = "Надіслати";
+      reportStatusEl.className = "report-status err";
+      reportStatusEl.textContent = "Не вдалося надіслати репорт (перевірте з’єднання).";
+    }
+  });
+
+  copyBtn.addEventListener("click", async () => {
+    if (!lastStressed) return;
+    try {
+      await navigator.clipboard.writeText(lastStressed);
+      copyBtn.textContent = "Скопійовано ✓";
+      setTimeout(() => { copyBtn.textContent = "Копіювати"; }, 1400);
+    } catch {
+      copyBtn.textContent = "Не вдалося";
+      setTimeout(() => { copyBtn.textContent = "Копіювати"; }, 1400);
+    }
+  });
+
+  inputEl.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      e.preventDefault();
+      triggerStress();
+    }
+  });
+
+  inputEl.addEventListener("input", () => {
+    if (!ready || !liveEl.checked) return;
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(triggerStress, 120);
+  });
+
+  // --- worker wiring ---
+  const qThreads = new URLSearchParams(location.search).get("threads");
+  const worker = new Worker("worker.js?v=11" + (qThreads ? "&threads=" + Number(qThreads) : ""));
+
+  stages.forEach(drawStage);
+  updateStage({ key: "engine", state: "run" });
+  const ticking = setInterval(() => {
+    for (const s of stages) if (s.state === "run") drawStage(s);
+  }, 400);
+
+  worker.onmessage = (event) => {
+    const msg = event.data;
+    if (msg.type === "stage") {
+      updateStage(msg);
+    } else if (msg.type === "ready") {
+      clearInterval(ticking);
+      ready = true;
+      activeThreads = msg.threads || 1;
+      if (msg.parameters) {
+        at("f-params").textContent = String(msg.parameters).replace(/\B(?=(\d{3})+$)/g, "\u00A0");
+      }
+      if (msg.modelBytes) {
+        at("f-size").textContent = `${(msg.modelBytes / 1e6).toFixed(1)} МБ`;
+      }
+      runBtn.disabled = false;
+      runBtn.textContent = "Розставити наголоси";
+      statusEl.textContent =
+        `Готово за ${(msg.loadTime / 1000).toFixed(1)} с.` +
+        (activeThreads > 1 ? ` WASM-потоків: ${activeThreads}.` : " Однопотоковий WASM.");
+      if (inputEl.value.trim()) triggerStress();
+    } else if (msg.type === "done") {
+      if (msg.id !== requestId) return;
+      const changed = !lastResult || lastResult.clean !== msg.clean || lastResult.stressed !== msg.stressed;
+      lastResult = msg;
+      lastStressed = msg.stressed;
+      if (changed) {
+        reportPanel.hidden = true;
+        resetReportPanel();
+      }
+      resultText.innerHTML = renderHighlighted(msg.clean, msg.details, mode);
+      renderWordChips(msg.details);
+      at("m-time").textContent = `${msg.elapsedMs.toFixed(1)} мс`;
+      at("m-words").textContent = String(msg.wordCount);
+      const wps = msg.elapsedMs > 0 ? Math.round((msg.wordCount / msg.elapsedMs) * 1000) : 0;
+      at("m-wps").textContent = `${wps} сл/с`;
+      at("m-runtime").textContent = `WASM ${activeThreads}T`;
+      resultCard.hidden = false;
+      window.__lastStressResult = msg;
+    } else if (msg.type === "error") {
+      clearInterval(ticking);
+      statusEl.textContent = "Помилка: " + msg.message;
+      runBtn.disabled = !ready;
+    }
+  };
+
+  worker.onerror = (event) => {
+    clearInterval(ticking);
+    statusEl.textContent = "Не вдалося запустити worker: " + event.message;
+  };
+
+  worker.postMessage({ type: "load" });
+})();
+</script>
+</body>
+</html>
