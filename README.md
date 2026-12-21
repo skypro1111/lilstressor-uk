@@ -109,8 +109,8 @@ All results below are evaluated in **strict single-stress TTS mode** (one stress
 | **`lilstressor-uk` (v17)** | **22.6M** | Pure neural (single-stress) | **80.94%** | **87.44%** | **124 / 158** | **92.91%** | **97.10%** | **99.46%** | **77.68%** |
 | `lilstressor-uk` v14 (prev) | 22.6M | Pure neural (single-stress) | 79.56% | 85.99% | 123 / 158 | 92.69% | 97.24% | 99.48% | 78.07% |
 | `lilstressor-uk` v12 (prev prod) | 22.6M | Pure neural (single-stress) | 73.15% | 79.61% | 109 / 158 | 90.51% | 97.10% | 99.55% | 76.41% |
-| *XLM-R Large teacher (ref)* | *560M* | *Distillation teacher* | *84.85%* | *90.90%* | *133 / 158* | *94.44%* | *97.27%* | *99.43%* | *79.24%* |
-| *Lapa 12B teacher (ref)* | *12B* | *Distillation teacher* | *82.79%* | *88.95%* | *127 / 158* | *94.11%* | *97.57%* | *99.53%* | *80.70%* |
+| *XLM-R Large teacher (ref)* | *560M* | *Distillation teacher* | *84.85%* | *90.90%* | *133 / 158* | *94.44%* | *97.27%* | *99.24%* | *79.24%* |
+| *Lapa 12B teacher (ref)* | *12B* | *Distillation teacher* | *82.79%* | *88.95%* | *127 / 158* | *94.11%* | *97.57%* | *99.25%* | *80.70%* |
 
 > **Note on UNLP 2025 Official vs PR#3 Macro-F1:** The original UNLP 2025 evaluator penalizes single-stress models whenever a reference word carries two optional stress marks (normative doublets). PR#3 evaluates the same predictions while accepting any single valid stress on doublets. `lilstressor-uk` clears **80.94%** even under the stricter unmodified Official metric.
 
@@ -163,6 +163,12 @@ Measured on Apple Silicon (20-word realistic Ukrainian TTS sentences, FP32 ONNX 
 - **Rare proper names & regional toponyms:** OOV accuracy is 91.3%, but uncommon surnames or niche foreign names can still receive a non-standard stress.
 - **Very long documents:** Sequences longer than 180 tokens are split cleanly at sentence boundaries, so discourse cues more than ~180 tokens away will not cross chunk boundaries.
 - **FP32 file size (~90.9 MB):** INT8/quantized Rust/WASM builds are planned as a follow-up optimization now that the quality target (>80% UNLP Official Macro-F1) is achieved.
+
+---
+
+## Acknowledgments
+
+Special thanks to the **[Lapa LLM](https://huggingface.co/lapa-llm)** team for building and open-sourcing **[`lapa-v0.1.2-instruct`](https://huggingface.co/lapa-llm/lapa-v0.1.2-instruct)** — their 12B Ukrainian language model served as a core teacher in our distillation ensemble and played a key role in achieving strong homograph disambiguation and cross-sentence discourse understanding in `lilstressor-uk`.
 
 ---
 
