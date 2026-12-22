@@ -4,7 +4,7 @@
 
 **Повністю нейронна модель для розстановки наголосів в українській мові** — 22.6M параметрів, **без жодних словників**, **без морфологічних аналізаторів**, **без `<unk>` токенів**. Досягає **80.94% Official Macro-F1** (**87.44% PR#3**, **92.91% точність на омографах**) на офіційному бенчмарку **UNLP 2025** у суворому однонаголосному TTS-режимі. Працює за **8.6 мс/речення в 1 потік CPU** (5.2 мс на 4 потоках) через ONNX Runtime або **100% локально у браузері** на WebAssembly SIMD.
 
-- **Живе демо у браузері (100% клієнтський WASM):** [stressor.skravchenko.dev](https://stressor.skravchenko.dev/)
+- **Живе демо у браузері (100% клієнтський WASM):** [stressor.skravchenko.dev](https://stressor.skravchenko.dev/) · [Hugging Face Space](https://huggingface.co/spaces/skypro1111/lilstressor-uk)
 - **Ваги моделі (ONNX FP32 + PyTorch):** [huggingface.co/skypro1111/lilstressor-uk](https://huggingface.co/skypro1111/lilstressor-uk) (`Apache-2.0`)
 - **Відкритий бенчмарк (`UK-StressBench v1`):** [github.com/skypro1111/uk-stressbench](https://github.com/skypro1111/uk-stressbench) · [HF Dataset](https://huggingface.co/datasets/skypro1111/uk-stressbench)
 - **Відкритий тренувальний датасет:** [huggingface.co/datasets/skypro1111/uk-stress-dataset](https://huggingface.co/datasets/skypro1111/uk-stress-dataset) (`CC-BY-SA-4.0`)

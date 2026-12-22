@@ -4,7 +4,7 @@
 
 **Pure-neural Ukrainian word stress model** — 22.6M parameters, **zero dictionaries**, **zero morphological analyzers**, **zero `<unk>` tokens**, reaching **80.94% Official Macro-F1** (**87.44% PR#3**, **92.91% heteronym accuracy**) on the **UNLP 2025 Ukrainian Word Stress** benchmark in strict single-stress TTS mode. Runs in **8.6 ms/sentence on 1 CPU thread** (5.2 ms on 4 threads) via ONNX Runtime, or **100% locally in the browser** via WebAssembly SIMD.
 
-- **Live Browser Demo (100% client-side WASM):** [stressor.skravchenko.dev](https://stressor.skravchenko.dev/)
+- **Live Browser Demo (100% client-side WASM):** [stressor.skravchenko.dev](https://stressor.skravchenko.dev/) · [Hugging Face Space](https://huggingface.co/spaces/skypro1111/lilstressor-uk)
 - **Pretrained Weights (ONNX FP32 + PyTorch):** [huggingface.co/skypro1111/lilstressor-uk](https://huggingface.co/skypro1111/lilstressor-uk) (`Apache-2.0`)
 - **Open Benchmark (`UK-StressBench v1`):** [github.com/skypro1111/uk-stressbench](https://github.com/skypro1111/uk-stressbench) · [HF Dataset](https://huggingface.co/datasets/skypro1111/uk-stressbench)
 - **Open Training Dataset:** [huggingface.co/datasets/skypro1111/uk-stress-dataset](https://huggingface.co/datasets/skypro1111/uk-stress-dataset) (`CC-BY-SA-4.0`)
