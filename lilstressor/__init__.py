@@ -4,7 +4,7 @@ from __future__ import annotations
 from .onnx_infer import OnnxStressor, WordStressDetail
 from .vocab import ACUTE, TokenSpan, insert_stress_marks, strip_stress_marks, tokenize_text
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 __all__ = [
     "ACUTE",
     "OnnxStressor",

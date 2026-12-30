@@ -1,21 +1,39 @@
-// Web Worker for 100% in-browser Ukrainian word-stress inference (stressor v17 FP32 ONNX).
-// Nothing is sent to any server: after loading the WASM runtime & model once, everything stays offline in RAM.
+// Web Worker for 100% in-browser Ukrainian word-stress inference (v22_pure FP32 ONNX).
+// Supports seamless switching between Dense 8L (prod default) and Discourse-Depth 12L / 8L_fast.
+// Nothing is sent to any server: after loading the WASM runtime & model once, everything stays offline in RAM/Cache.
 "use strict";
 
 const RUNTIME_FOLDER = new URL("vendor/ort-1.20.1/", self.location.href).href;
 const RUNTIME_BINARY = "ort-wasm-simd-threaded.wasm";
 const RUNTIME_BINARY_BYTES = 11246032;
-const CACHE_NAME = "stressor-v17-fp32";
+const CACHE_NAME = "stressor-v22-pure-fp32";
 const PROGRESS_INTERVAL = 80;
 
 // Minimal valid ONNX model (Identity float32[1]) to trigger streaming WASM download first.
 const TINY_MODEL = "CAg6NwoQCgF4EgF5IghJZGVudGl0eRIBZ1oPCgF4EgoKCAgBEgQKAggBYg8KAXkSCgoICAESBAoCCAFCAhAR";
 
-importScripts(RUNTIME_FOLDER + "ort.wasm.min.js", "tokenizer.js?v=1");
+const SIGN_TOKEN = new URLSearchParams(self.location.search).get("__sign") || "";
 
-let config = null;
+function withSign(u) {
+  if (!SIGN_TOKEN) return u;
+  try {
+    const url = new URL(u, self.location.href);
+    if (url.origin === self.location.origin && !url.searchParams.has("__sign")) {
+      url.searchParams.set("__sign", SIGN_TOKEN);
+    }
+    return url.href;
+  } catch {
+    return u;
+  }
+}
+
+importScripts(withSign(RUNTIME_FOLDER + "ort.wasm.min.js"), withSign("tokenizer.js?v=1"));
+
+let rootConfig = null;
+let activeModel = null;
 let session = null;
 let activeThreads = 1;
+let engineReady = false;
 
 const post = (msg) => self.postMessage(msg);
 const lastProgress = {};
@@ -35,6 +53,9 @@ function progress(key, received, total) {
 function countRuntimeDownload() {
   const plainFetch = self.fetch;
   self.fetch = async function (...args) {
+    if (SIGN_TOKEN && typeof args[0] === "string") {
+      args[0] = withSign(args[0]);
+    }
     const response = await plainFetch.apply(self, args);
     try {
       const target = args[0];
@@ -61,9 +82,10 @@ function countRuntimeDownload() {
 }
 
 async function fetchCachedBytes(url, stageKey, fallbackTotal) {
+  const cacheKey = new URL(url, self.location.href).pathname + (url.includes("?") ? "?" + url.split("?")[1] : "");
   const cache = "caches" in self ? await caches.open(CACHE_NAME).catch(() => null) : null;
   if (cache) {
-    const hit = await cache.match(url);
+    const hit = await cache.match(cacheKey).catch(() => null);
     if (hit && hit.ok) {
       const buf = await hit.arrayBuffer();
       stage(stageKey, "done", { cached: true, total: buf.byteLength, received: buf.byteLength });
@@ -71,13 +93,13 @@ async function fetchCachedBytes(url, stageKey, fallbackTotal) {
     }
   }
 
-  const resp = await fetch(url);
+  const resp = await fetch(withSign(url));
   if (!resp.ok) throw new Error(`HTTP ${resp.status} при завантаженні ${url}`);
   const total = Number(resp.headers.get("content-length")) || fallbackTotal || 0;
 
   if (!resp.body) {
     const buf = await resp.arrayBuffer();
-    if (cache) cache.put(url, new Response(buf.slice(0), { headers: resp.headers })).catch(() => {});
+    if (cache) cache.put(cacheKey, new Response(buf.slice(0), { headers: resp.headers })).catch(() => {});
     stage(stageKey, "done", { cached: false, total: buf.byteLength, received: buf.byteLength });
     return new Uint8Array(buf);
   }
@@ -100,7 +122,7 @@ async function fetchCachedBytes(url, stageKey, fallbackTotal) {
   }
   if (cache) {
     cache
-      .put(url, new Response(out.buffer.slice(0), { headers: { "Content-Type": "application/octet-stream" } }))
+      .put(cacheKey, new Response(out.buffer.slice(0), { headers: { "Content-Type": "application/octet-stream" } }))
       .catch(() => {});
   }
   stage(stageKey, "done", { cached: false, total: received, received });
@@ -114,60 +136,94 @@ function decodeBase64(b64) {
   return out;
 }
 
-async function loadAll() {
+async function ensureEngine() {
+  if (engineReady) {
+    stage("engine", "done");
+    return;
+  }
+  stage("engine", "run");
+  countRuntimeDownload();
+
+  ort.env.wasm.wasmPaths = SIGN_TOKEN
+    ? {
+        mjs: withSign(RUNTIME_FOLDER + "ort-wasm-simd-threaded.mjs"),
+        wasm: withSign(RUNTIME_FOLDER + "ort-wasm-simd-threaded.wasm"),
+      }
+    : RUNTIME_FOLDER;
+  const reqThreads = Number(new URLSearchParams(self.location.search).get("threads") || "0");
+  if (self.crossOriginIsolated && typeof SharedArrayBuffer !== "undefined") {
+    const hw = Math.min(4, Math.max(1, self.navigator.hardwareConcurrency || 4));
+    activeThreads = reqThreads > 0 ? Math.min(8, reqThreads) : hw;
+  } else {
+    activeThreads = 1;
+  }
+  ort.env.wasm.numThreads = activeThreads;
+  ort.env.wasm.simd = true;
+  ort.env.wasm.proxy = false;
+
+  const tiny = await ort.InferenceSession.create(decodeBase64(TINY_MODEL), { executionProviders: ["wasm"] });
+  await tiny.release();
+  engineReady = true;
+  stage("engine", "done");
+
+  if ("caches" in self) {
+    for (const old of [
+      "stressor-v3-fp32", "stressor-v4-fp32", "stressor-v5-fp32", "stressor-v6-fp32",
+      "stressor-v7-fp32", "stressor-v9-fp32", "stressor-v95-fp32", "stressor-v11-fp32",
+      "stressor-v12-fp32", "stressor-v17-fp32", "stressor-v21-fp32",
+    ]) {
+      caches.delete(old).catch(() => {});
+    }
+  }
+}
+
+async function ensureConfig() {
+  if (rootConfig) return rootConfig;
+  const cfgResp = await fetch(withSign("model/config.json?v=22"), { cache: "no-store" });
+  if (!cfgResp.ok) throw new Error("Не вдалося завантажити model/config.json");
+  rootConfig = await cfgResp.json();
+  return rootConfig;
+}
+
+async function loadModel(modelId) {
   const t0 = performance.now();
   try {
-    stage("engine", "run");
-    countRuntimeDownload();
+    await ensureEngine();
+    const cfg = await ensureConfig();
+    const models = cfg.models || {};
+    const chosenId = (modelId && models[modelId]) ? modelId : (cfg.default_model || "dense8l");
+    const spec = models[chosenId] || cfg;
 
-    ort.env.wasm.wasmPaths = RUNTIME_FOLDER;
-    const reqThreads = Number(new URLSearchParams(self.location.search).get("threads") || "0");
-    if (self.crossOriginIsolated) {
-      const hw = Math.min(4, Math.max(1, self.navigator.hardwareConcurrency || 4));
-      activeThreads = reqThreads > 0 ? Math.min(8, reqThreads) : hw;
-    } else {
-      activeThreads = 1;
-    }
-    ort.env.wasm.numThreads = activeThreads;
-    ort.env.wasm.simd = true;
+    stage("model", "run", { label: `Модель ${spec.short || chosenId}` });
+    stage("compile", "wait");
 
-    const tiny = await ort.InferenceSession.create(decodeBase64(TINY_MODEL), { executionProviders: ["wasm"] });
-    await tiny.release();
-    stage("engine", "done");
-
-    stage("model", "run");
-    if ("caches" in self) {
-      caches.delete("stressor-v3-fp32").catch(() => {});
-      caches.delete("stressor-v4-fp32").catch(() => {});
-      caches.delete("stressor-v5-fp32").catch(() => {});
-      caches.delete("stressor-v6-fp32").catch(() => {});
-      caches.delete("stressor-v7-fp32").catch(() => {});
-      caches.delete("stressor-v9-fp32").catch(() => {});
-      caches.delete("stressor-v95-fp32").catch(() => {});
-      caches.delete("stressor-v11-fp32").catch(() => {});
-      caches.delete("stressor-v12-fp32").catch(() => {});
-    }
-    const cfgResp = await fetch("model/config.json", { cache: "no-store" });
-    if (!cfgResp.ok) throw new Error("Не вдалося завантажити model/config.json");
-    config = await cfgResp.json();
-
-    const modelUrl = `${config.model_file}?v=${encodeURIComponent(config.version)}`;
-    const modelBytes = await fetchCachedBytes(modelUrl, "model", config.model_bytes);
+    const modelUrl = `${spec.model_file}?v=${encodeURIComponent(spec.version || cfg.version)}`;
+    const modelBytes = await fetchCachedBytes(modelUrl, "model", spec.model_bytes);
 
     stage("compile", "run");
+    if (session) {
+      try {
+        await session.release();
+      } catch {}
+      session = null;
+    }
     session = await ort.InferenceSession.create(modelBytes, {
       executionProviders: ["wasm"],
       graphOptimizationLevel: "all",
     });
+    activeModel = spec;
     stage("compile", "done");
 
     post({
       type: "ready",
+      modelId: chosenId,
+      modelSpec: spec,
+      allModels: models,
       loadTime: performance.now() - t0,
       threads: activeThreads,
-      parameters: config.parameters,
+      parameters: spec.parameters,
       modelBytes: modelBytes.byteLength,
-      version: config.version,
+      version: spec.version,
     });
   } catch (err) {
     post({ type: "error", message: String(err && err.message ? err.message : err) });
@@ -176,7 +232,7 @@ async function loadAll() {
 
 async function runStress(req) {
   try {
-    if (!session || !config) throw new Error("Модель ще завантажується");
+    if (!session || !activeModel) throw new Error("Модель ще завантажується");
     const T = self.StressorTokenizer;
     const t0 = performance.now();
     const clean = T.stripStressMarks(String(req.text || ""));
@@ -186,6 +242,7 @@ async function runStress(req) {
       post({
         type: "done",
         id: req.id,
+        modelId: activeModel.id,
         clean,
         stressed: clean,
         details: [],
@@ -195,13 +252,13 @@ async function runStress(req) {
       return;
     }
 
-    const maxWords = Math.min(180, config.max_seq_words || 256);
+    const maxWords = Math.min(180, activeModel.max_seq_words || 256);
     const chunks = T.chunkTokens(tokens, maxWords);
     const allPos = [];
     const allDetails = [];
 
     for (const ch of chunks) {
-      const b = T.buildChunkTensors(ch, config);
+      const b = T.buildChunkTensors(ch, activeModel);
       const feeds = {
         char_ids: new ort.Tensor("int64", b.charIds, [1, b.W, b.C]),
         char_mask: new ort.Tensor("bool", b.charMask, [1, b.W, b.C]),
@@ -235,6 +292,7 @@ async function runStress(req) {
     post({
       type: "done",
       id: req.id,
+      modelId: activeModel.id,
       clean,
       stressed,
       details: allDetails,
@@ -248,6 +306,6 @@ async function runStress(req) {
 
 self.onmessage = (event) => {
   const msg = event.data;
-  if (msg.type === "load") loadAll();
+  if (msg.type === "load") loadModel(msg.modelId);
   else if (msg.type === "stress") runStress(msg);
 };

@@ -1,6 +1,7 @@
 """PyTorch inference API for lilstressor-uk (CPU / CUDA / MPS)."""
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
@@ -10,6 +11,8 @@ from .data import collate_stressor_batch, encode_tokens_for_inference
 from .model import StressorConfig, UkrainianStressor
 from .onnx_infer import DEFAULT_REPO_ID, OnnxStressor, WordStressDetail, chunk_tokens, decode_chunk_logits
 from .vocab import ACUTE, TokenSpan, insert_stress_marks, strip_stress_marks, tokenize_text
+
+DEFAULT_PT_FILE = "stressor_v22_pure_dense_last.pt"
 
 
 def _resolve_device(device: str | torch.device) -> torch.device:
@@ -37,7 +40,7 @@ class Stressor:
         ckpt = torch.load(path, map_location="cpu", weights_only=False)
         cfg = StressorConfig.from_dict(ckpt["config"])
         model = UkrainianStressor(cfg)
-        state = ckpt.get("model") or ckpt.get("state_dict") or ckpt
+        state = ckpt.get("ema_model") or ckpt.get("model") or ckpt.get("state_dict") or ckpt
         model.load_state_dict(state, strict=True)
         return cls(model, device=device)
 
@@ -46,19 +49,31 @@ class Stressor:
         cls,
         repo_or_dir: str | Path = DEFAULT_REPO_ID,
         *,
-        filename: str = "stressor_v17_best.pt",
+        filename: str | None = None,
         device: str | torch.device = "auto",
         revision: str | None = None,
     ) -> "Stressor":
-        """Load PyTorch checkpoint from a local path or Hugging Face Hub."""
+        """Load PyTorch checkpoint from a local path or Hugging Face Hub (auto-resolves `pytorch_file` from config.json)."""
         p = Path(repo_or_dir)
         if p.is_file():
             ckpt_path = p
         elif p.is_dir():
+            if filename is None:
+                cfg_p = p / "config.json"
+                if cfg_p.exists():
+                    filename = json.loads(cfg_p.read_text(encoding="utf-8")).get("pytorch_file")
+                filename = filename or DEFAULT_PT_FILE
             ckpt_path = p / filename
         else:
             from huggingface_hub import hf_hub_download
 
+            if filename is None:
+                try:
+                    cfg_p = Path(hf_hub_download(str(repo_or_dir), filename="config.json", revision=revision))
+                    filename = json.loads(cfg_p.read_text(encoding="utf-8")).get("pytorch_file")
+                except Exception:
+                    filename = None
+                filename = filename or DEFAULT_PT_FILE
             ckpt_path = Path(hf_hub_download(str(repo_or_dir), filename=filename, revision=revision))
         return cls.from_checkpoint(ckpt_path, device=device)
 

@@ -3,25 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Український акцентуатор — наголоси в браузері</title>
-<meta name="description" content="Чисто нейромережева розстановка наголосів в українських текстах із розрізненням омографів за контекстом. Модель працює просто у вашому браузері: текст нікуди не надсилається.">
+<title>Український акцентуатор — наголоси в браузері (v22_pure)</title>
+<meta name="description" content="Чисто нейромережева розстановка наголосів в українських текстах із перемиканням між основною прод-моделлю Dense 8L та дослідницькою Discourse-Depth 12L. Працює 100% у браузері.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='16' fill='%232a44c7'/%3E%3Cpath d='M18.6 6.5 L14.5 12.2' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round'/%3E%3Ctext x='16' y='24.5' text-anchor='middle' fill='%23ffffff' font-family='system-ui,sans-serif' font-size='15' font-weight='700'%3Eа%3C/text%3E%3C/svg%3E">
 <style>
-/* Every colour of the page is one of these; the dark scheme only redefines them. */
 :root {
   color-scheme: light dark;
-  --page: #eef1f5;           /* behind everything */
-  --surface: #ffffff;        /* the panels */
-  --field: #e8ecf2;          /* the text field, choice tiles, tracks */
-  --line: #d2d8e1;           /* hairlines */
-  --edge: #77818f;           /* outlines of controls */
+  --page: #eef1f5;
+  --surface: #ffffff;
+  --field: #e8ecf2;
+  --line: #d2d8e1;
+  --edge: #77818f;
   --ink: #12161c;
   --muted: #525c6b;
-  --accent: #2a44c7;         /* the main button, and focus */
+  --accent: #2a44c7;
   --accent-deep: #1e339c;
   --on-accent: #ffffff;
-  --good: #17734a;           /* a finished loading stage */
-  --warn: #b25c00;           /* close top-2 ambiguity highlight */
+  --good: #17734a;
+  --warn: #b25c00;
   --mark-bg: rgba(42, 68, 199, 0.12);
   --shade: rgba(20, 30, 50, 0.13);
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
@@ -61,12 +60,11 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 
 .page {
-  max-width: 44rem;
+  max-width: 46rem;
   margin: 0 auto;
   padding: clamp(1.75rem, 6vw, 4rem) clamp(1rem, 4vw, 1.5rem) 3.5rem;
 }
 
-/* --- header --- */
 .intro svg { display: block; width: 2.25rem; height: 2.25rem; margin-bottom: 1rem; color: var(--ink); }
 h1 {
   margin: 0;
@@ -74,10 +72,9 @@ h1 {
   letter-spacing: -0.03em;
 }
 h1 span { font-size: 0.66em; font-weight: 300; letter-spacing: -0.01em; white-space: nowrap; color: var(--muted); }
-.intro p { max-width: 38rem; margin: 0.9rem 0 0; color: var(--muted); }
+.intro p { max-width: 40rem; margin: 0.9rem 0 0; color: var(--muted); }
 .intro strong { font-weight: 600; color: var(--ink); }
 
-/* --- raised sheet panels --- */
 .card, .result {
   background: var(--surface);
   border-radius: 12px;
@@ -101,7 +98,6 @@ textarea:focus-visible { outline-offset: 0; }
 .helper { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin-top: 0.7rem; }
 .helper span { flex: 1 1 15rem; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
 
-/* A row of buttons under its label. */
 .row { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 1.1rem; }
 .row > span { flex: 0 0 100%; margin-bottom: 0.1rem; }
 .row > span, .controls label, dt { font-size: 0.8rem; font-weight: 600; color: var(--muted); }
@@ -123,7 +119,6 @@ textarea:focus-visible { outline-offset: 0; }
 .row > button:disabled, .ghost-btn:disabled { color: var(--muted); opacity: 0.55; }
 .ghost-btn { box-shadow: inset 0 0 0 1px var(--edge); }
 
-/* Choice tiles with square state box (matching tts.skravchenko.dev) */
 .row > button[aria-pressed] { background: var(--field); box-shadow: none; }
 .row > button[aria-pressed]:hover:enabled { box-shadow: inset 0 0 0 1px var(--edge); }
 .row > button[aria-pressed]::before {
@@ -140,7 +135,34 @@ textarea:focus-visible { outline-offset: 0; }
 }
 .row > button[aria-pressed="true"]::before { background: currentColor; opacity: 1; }
 
-/* Category tabs & examples */
+.model-info {
+  margin-top: 0.65rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 8px;
+  background: var(--field);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.model-info strong { color: var(--ink); }
+.model-info details { margin-top: 0.45rem; }
+.model-info summary { padding: 0.25rem 0; font-size: 0.82rem; font-weight: 600; color: var(--accent); cursor: pointer; }
+.compare-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 0.45rem;
+  font-size: 0.79rem;
+  font-variant-numeric: tabular-nums;
+}
+.compare-tbl th, .compare-tbl td {
+  padding: 0.34rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+}
+.compare-tbl th { color: var(--muted); font-weight: 600; }
+.compare-tbl td:not(:first-child), .compare-tbl th:not(:first-child) { text-align: right; font-family: var(--mono); }
+.compare-note { margin: 0.5rem 0 0; font-size: 0.8rem; color: var(--muted); }
+
 .ex-row { margin-top: 0.55rem; }
 .ex-row > button { font-size: 0.85rem; }
 .ex-row > button.active-ex {
@@ -184,7 +206,6 @@ textarea:focus-visible { outline-offset: 0; }
 #run:hover:enabled { background: var(--accent-deep); }
 #run:disabled { background: var(--field); color: var(--muted); }
 
-/* --- status and loading stages --- */
 .state { margin-top: 1.1rem; padding: 0 0.25rem; }
 #status { min-height: 1.5em; margin: 0; font-size: 0.95rem; }
 .track { display: block; height: 4px; overflow: hidden; border-radius: 1px; background: var(--line); }
@@ -192,7 +213,7 @@ textarea:focus-visible { outline-offset: 0; }
 #stages { display: grid; gap: 0.1rem; margin: 0.8rem 0 0; padding: 0; list-style: none; font-size: 0.86rem; color: var(--muted); }
 #stages li {
   display: grid;
-  grid-template-columns: 1.15rem 10.5rem minmax(2rem, 1fr) 11.5rem;
+  grid-template-columns: 1.15rem 12.5rem minmax(2rem, 1fr) 11.5rem;
   align-items: center;
   column-gap: 0.5rem;
   min-height: 1.9rem;
@@ -207,7 +228,6 @@ textarea:focus-visible { outline-offset: 0; }
 #stages .done .track > * { width: 100%; background: var(--good); }
 @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
 
-/* --- result card --- */
 .result { margin-top: 1.4rem; padding: 1.2rem 1.25rem 1rem; }
 .result-head {
   display: flex;
@@ -239,7 +259,6 @@ textarea:focus-visible { outline-offset: 0; }
 }
 .result-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 
-/* --- inline report panel --- */
 .report-panel {
   margin-top: 0.85rem;
   padding: 0.9rem 1rem;
@@ -247,98 +266,27 @@ textarea:focus-visible { outline-offset: 0; }
   border-radius: 8px;
   background: var(--surface);
 }
-.report-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
+.report-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .report-head strong { font-size: 0.88rem; font-weight: 600; }
-.report-close {
-  border: 0;
-  background: transparent;
-  color: var(--muted);
-  font-size: 1.15rem;
-  line-height: 1;
-  padding: 0.15rem 0.35rem;
-  border-radius: 4px;
-}
+.report-close { border: 0; background: transparent; color: var(--muted); font-size: 1.15rem; line-height: 1; padding: 0.15rem 0.35rem; border-radius: 4px; }
 .report-close:hover { color: var(--ink); background: var(--field); }
 .report-hint { margin: 0.3rem 0 0; font-size: 0.82rem; color: var(--muted); }
 .report-words { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.6rem; }
-.report-word {
-  min-height: 2rem;
-  padding: 0.15rem 0.6rem;
-  border: 0;
-  border-radius: 6px;
-  background: var(--field);
-  font-size: 0.88rem;
-}
+.report-word { min-height: 2rem; padding: 0.15rem 0.6rem; border: 0; border-radius: 6px; background: var(--field); font-size: 0.88rem; }
 .report-word:hover { box-shadow: inset 0 0 0 1px var(--edge); }
-.report-word[aria-pressed="true"] {
-  background: var(--surface);
-  box-shadow: inset 0 0 0 2px var(--warn);
-  font-weight: 600;
-}
+.report-word[aria-pressed="true"] { background: var(--surface); box-shadow: inset 0 0 0 2px var(--warn); font-weight: 600; }
 .report-fixes { display: grid; gap: 0.45rem; margin-top: 0.65rem; }
-.report-fix-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.6rem;
-  border-radius: 6px;
-  background: var(--field);
-  font-size: 0.84rem;
-}
+.report-fix-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 6px; background: var(--field); font-size: 0.84rem; }
 .report-fix-row > span { color: var(--muted); margin-right: 0.2rem; }
-.report-opt {
-  min-height: 1.85rem;
-  padding: 0.1rem 0.55rem;
-  border: 0;
-  border-radius: 5px;
-  background: var(--surface);
-  box-shadow: inset 0 0 0 1px var(--line);
-  font-size: 0.86rem;
-}
+.report-opt { min-height: 1.85rem; padding: 0.1rem 0.55rem; border: 0; border-radius: 5px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 0.86rem; }
 .report-opt:hover { box-shadow: inset 0 0 0 1px var(--edge); }
-.report-opt[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--on-accent);
-  box-shadow: none;
-  font-weight: 600;
-}
-.report-note {
-  display: block;
-  width: 100%;
-  margin-top: 0.65rem;
-  padding: 0.55rem 0.75rem;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  background: var(--field);
-  font-size: 0.9rem;
-}
-.report-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.6rem;
-  margin-top: 0.7rem;
-}
+.report-opt[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); box-shadow: none; font-weight: 600; }
+.report-note { display: block; width: 100%; margin-top: 0.65rem; padding: 0.55rem 0.75rem; border: 1px solid var(--line); border-radius: 6px; background: var(--field); font-size: 0.9rem; }
+.report-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 0.7rem; }
 .report-status { font-size: 0.82rem; color: var(--muted); }
 .report-status.ok { color: var(--good); font-weight: 600; }
 .report-status.err { color: var(--warn); font-weight: 600; }
-#report-send {
-  min-height: 2.25rem;
-  padding: 0 1rem;
-  border: 0;
-  border-radius: 6px;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-size: 0.88rem;
-  font-weight: 600;
-}
+#report-send { min-height: 2.25rem; padding: 0 1rem; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: 0.88rem; font-weight: 600; }
 #report-send:hover:enabled { background: var(--accent-deep); }
 #report-send:disabled { background: var(--field); color: var(--muted); }
 
@@ -351,28 +299,16 @@ summary { padding: 0.55rem 0; font-size: 0.88rem; color: var(--muted); cursor: p
 summary:hover { color: var(--ink); }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.45rem; }
-.wchip {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.35rem;
-  padding: 0.24rem 0.55rem;
-  border-radius: 6px;
-  background: var(--field);
-  font-size: 0.85rem;
-}
+.wchip { display: inline-flex; align-items: baseline; gap: 0.35rem; padding: 0.24rem 0.55rem; border-radius: 6px; background: var(--field); font-size: 0.85rem; }
 .wchip .p { font: 0.76rem var(--mono); color: var(--muted); }
-.wchip.ambig {
-  box-shadow: inset 0 0 0 1.5px var(--warn);
-  background: var(--surface);
-}
+.wchip.ambig { box-shadow: inset 0 0 0 1.5px var(--warn); background: var(--surface); }
 .wchip.ambig .p { color: var(--warn); font-weight: 600; }
 
-/* --- facts and footer --- */
 .facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 1.25rem; margin-top: 2.4rem; }
 .facts div { padding-left: 0.9rem; border-left: 2px solid var(--line); }
-.facts b { display: block; font: 500 1.4rem/1.25 var(--mono); letter-spacing: -0.03em; white-space: nowrap; }
+.facts b { display: block; font: 500 1.32rem/1.25 var(--mono); letter-spacing: -0.03em; white-space: nowrap; }
 .facts span { display: block; margin-top: 0.2rem; font-size: 0.84rem; line-height: 1.4; color: var(--muted); }
-footer { max-width: 40rem; margin-top: 2rem; font-size: 0.88rem; color: var(--muted); }
+footer { max-width: 44rem; margin-top: 2rem; font-size: 0.88rem; color: var(--muted); }
 footer p { margin: 0 0 0.75rem; }
 footer a { color: var(--accent); }
 code {
@@ -396,7 +332,7 @@ code {
   dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .facts { grid-template-columns: 1fr; gap: 0.75rem; }
   .facts div { display: flex; align-items: baseline; gap: 0.9rem; }
-  .facts b { flex: 0 0 8.8rem; font-size: 1.2rem; }
+  .facts b { flex: 0 0 9.2rem; font-size: 1.15rem; }
   .facts span { margin: 0; }
 }
 @media (pointer: coarse) {
@@ -417,8 +353,8 @@ code {
       <path d="M21 8.5 L16.2 14.2" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/>
       <path d="M12.5 26.5 L18 16 L23.5 26.5 M14.6 22.8 H21.4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
     </svg>
-    <h1>Український акцентуатор <span>у браузері</span></h1>
-    <p>Чисто нейромережева розстановка наголосів із контекстним розрізненням омографів — без словників, без Stanza і без зовнішньої передобробки. <strong>Модель працює просто у вашому браузері: текст нікуди не надсилається.</strong></p>
+    <h1>Український акцентуатор <span>у браузері · v22_pure</span></h1>
+    <p>Чисто нейромережева розстановка наголосів із контекстним розрізненням омографів — без словників, без Stanza і без серверних запитів. <strong>Моделі працюють 100% локально у твоєму браузері на ONNX WASM.</strong></p>
   </header>
 
   <section class="card" aria-label="Введення тексту">
@@ -427,6 +363,59 @@ code {
     <div class="helper">
       <span>Натисніть <code>Ctrl</code>+<code>Enter</code> (або <code>⌘</code>+<code>Enter</code>), щоб миттєво розставити наголоси.</span>
       <button type="button" id="clear" class="ghost-btn">Очистити</button>
+    </div>
+
+    <div class="row" id="model-row" role="group" aria-label="Вибір моделі">
+      <span>Модель (v22_pure · перемикання прямо у браузері)</span>
+      <button type="button" data-model="dense8l" aria-pressed="true">Dense 8L (Прод)</button>
+      <button type="button" data-model="discdepth12l" aria-pressed="false">DiscDepth 12L (Research)</button>
+      <button type="button" data-model="discdepth8l" aria-pressed="false">DiscDepth 8L fast</button>
+    </div>
+
+    <div class="model-info" id="model-info">
+      <div id="model-summary"><strong>Dense 8L (Прод · lilstressor-uk):</strong> основна продакшн-модель за замовчуванням — найшвидша на 4T CPU (12.4 мс), топ по UK-StressBench (96.37%) і міжреченнєвих парах (82.42%).</div>
+      <details>
+        <summary>Чим відрізняються Dense 8L та Discourse-Depth 12L?</summary>
+        <table class="compare-tbl">
+          <thead>
+            <tr>
+              <th>Модель (v22_pure)</th>
+              <th>UKSB</th>
+              <th>DiscP</th>
+              <th>OOV</th>
+              <th>UNLP (PR#3)</th>
+              <th>CPU 1T/4T</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Dense 8L</strong> (прод дефолт)</td>
+              <td><strong>96.37%</strong></td>
+              <td><strong>82.42%</strong></td>
+              <td><strong>99.77%</strong></td>
+              <td>81.36% (87.5%)</td>
+              <td>24.5 / <strong>12.4 мс</strong></td>
+            </tr>
+            <tr>
+              <td><strong>DiscDepth 12L</strong> (research)</td>
+              <td>96.36%</td>
+              <td>81.21%</td>
+              <td><strong>99.77%</strong></td>
+              <td><strong>83.00% (89.2%)</strong></td>
+              <td>30.2 / 16.8 мс</td>
+            </tr>
+            <tr>
+              <td><strong>DiscDepth 8L fast</strong></td>
+              <td>96.18%</td>
+              <td>80.00%</td>
+              <td><strong>99.77%</strong></td>
+              <td><strong>83.00% (89.2%)</strong></td>
+              <td><strong>23.4</strong> / 13.9 мс</td>
+            </tr>
+          </tbody>
+        </table>
+        <p class="compare-note"><strong>Dense 8L</strong> — стабільна продакшн-модель із 100% drop-in сумісністю для <code>lilstressor-uk</code>, Rust і WASM. <strong>DiscDepth</strong> додає міжреченнєву шину <code>SentenceTopicBus</code> і weight-tied рекурентну глибину <code>[L2..L5] × 2</code>, випереджаючи на UNLP 2025 і OOV навіть 767M ансамбль учителів (<code>82.72%</code> UNLP).</p>
+      </details>
     </div>
 
     <div class="row" id="format-row" role="group" aria-label="Формат наголосу">
@@ -457,7 +446,7 @@ code {
 
   <section class="result" id="result-card" hidden aria-label="Результат">
     <div class="result-head">
-      <span>Результат (наголошені голосні підсвічені)</span>
+      <span id="result-title">Результат (наголошені голосні підсвічені)</span>
       <div class="result-actions">
         <button type="button" id="report-toggle" class="ghost-btn">Повідомити про помилку</button>
         <button type="button" id="copy" class="ghost-btn">Копіювати</button>
@@ -475,8 +464,8 @@ code {
       <div class="report-fixes" id="report-fixes" hidden></div>
       <input type="text" id="report-note" class="report-note" maxlength="400" placeholder="Коментар або правильний варіант (необов’язково)">
       <div class="report-foot">
-        <span class="report-status" id="report-status">Надсилається лише цей приклад після натискання кнопки.</span>
-        <button type="button" id="report-send">Надіслати</button>
+        <span class="report-status" id="report-status">Відкриється форма GitHub Issue із цим прикладом (нічого не надсилається автоматично).</span>
+        <button type="button" id="report-send">Відкрити Issue</button>
       </div>
     </div>
 
@@ -484,7 +473,7 @@ code {
       <div><dt>Час інференсу</dt><dd id="m-time">—</dd></div>
       <div><dt>Українських слів</dt><dd id="m-words">—</dd></div>
       <div><dt>Швидкість</dt><dd id="m-wps">—</dd></div>
-      <div><dt>Виконання</dt><dd id="m-runtime">—</dd></div>
+      <div><dt>Модель / Рушій</dt><dd id="m-runtime">—</dd></div>
     </dl>
 
     <details id="details-box">
@@ -493,21 +482,46 @@ code {
     </details>
   </section>
 
-  <section class="facts" aria-label="Характеристики моделі">
-    <div><b id="f-params">22 592 740</b><span>параметрів (8 шарів DiffAttn + Multi-Scale RoPE + LocalConv)</span></div>
+  <section class="facts" aria-label="Характеристики активної моделі">
+    <div><b id="f-params">22 592 740</b><span id="f-arch">параметрів (8 шарів DiffAttn + Multi-Scale RoPE + LocalConv · основна прод-модель)</span></div>
     <div><b id="f-size">90.9 МБ</b><span>повна FP32 ONNX у кеші браузера, без жодних словників</span></div>
-    <div><b>80.94% / 92.9%</b><span>UNLP 2025 (Official Macro-F1 / омографи; 87.4% PR#3, 97.1% слова, 99.5% однозначні)</span></div>
+    <div><b id="f-bench">96.37% / 81.36%</b><span id="f-bench-desc">UK-StressBench v1.0.2 / UNLP 2025 Off (PR#3: 87.5%, DiscP: 82.4%, OOV: 99.8%)</span></div>
   </section>
 
   <footer>
-    <p>Перший запуск завантажує WASM-рушій та повну FP32-модель (~102 МБ разом) і зберігає їх у кеші браузера; наступні візити стартують миттєво навіть офлайн.</p>
-    <p>Один прохід без авторегресії, 100% збереження пунктуації, регістру й пробілів. Код та ваги: <a href="https://github.com/skypro1111/lilstressor-uk">GitHub</a> · <a href="https://huggingface.co/skypro1111/lilstressor-uk">Hugging Face</a> · інші демо: <a href="https://normalize.skravchenko.dev/">normalize.skravchenko.dev</a> · <a href="https://tts.skravchenko.dev/">tts.skravchenko.dev</a>.</p>
+    <p>Перший запуск обраної моделі завантажує WASM-рушій та FP32 ONNX (~91–94 МБ) і кешує їх у браузері; перемикання між вже завантаженими моделями працює офлайн.</p>
+    <p><strong>Екосистема <code>v22_pure</code>:</strong>
+      <a href="https://huggingface.co/skypro1111/lilstressor-uk" target="_blank" rel="noopener">lilstressor-uk (HF)</a> ·
+      <a href="https://github.com/skypro1111/lilstressor-uk" target="_blank" rel="noopener">GH</a> ·
+      <a href="https://huggingface.co/skypro1111/lilstressor-uk-discdepth" target="_blank" rel="noopener">lilstressor-uk-discdepth (HF)</a> ·
+      <a href="https://github.com/skypro1111/lilstressor-uk-discdepth" target="_blank" rel="noopener">GH</a> ·
+      Вчителі <code>v22</code>:
+      <a href="https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor" target="_blank" rel="noopener">Modern-LiBERTa (98.88%)</a> ·
+      <a href="https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor" target="_blank" rel="noopener">RoBERTa-WECHSEL (98.44%)</a> ·
+      <a href="https://huggingface.co/datasets/skypro1111/uk-stress-dataset" target="_blank" rel="noopener">Датасет</a> ·
+      <a href="https://huggingface.co/datasets/skypro1111/uk-stressbench" target="_blank" rel="noopener">Бенчмарк</a>.
+    </p>
   </footer>
 </main>
 
-<script src="examples.js?v=1"></script>
 <script>
-(() => {
+(async () => {
+  const __sign = new URLSearchParams(window.location.search).get("__sign") || "";
+  const withSign = (u) => {
+    if (!__sign) return u;
+    const url = new URL(u, window.location.href);
+    if (url.origin === window.location.origin && !url.searchParams.has("__sign")) {
+      url.searchParams.set("__sign", __sign);
+    }
+    return url.href;
+  };
+  await new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = withSign("examples.js?v=1");
+    s.onload = resolve;
+    s.onerror = resolve;
+    document.head.appendChild(s);
+  });
   "use strict";
 
   const at = (id) => document.getElementById(id);
@@ -528,14 +542,17 @@ code {
   const stagesEl = at("stages");
   const resultCard = at("result-card");
   const resultText = at("result-text");
+  const resultTitle = at("result-title");
   const wordChips = at("word-chips");
   const catRow = at("cat-row");
   const exRow = at("ex-row");
+  const modelSummaryEl = at("model-summary");
+  const modelBtns = Array.from(document.querySelectorAll("#model-row button[data-model]"));
   const formatBtns = Array.from(document.querySelectorAll("#format-row button[data-mode]"));
 
   const stages = [
     { key: "engine", label: "Рушій ONNX WASM", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
-    { key: "model", label: "Модель stressor v17", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
+    { key: "model", label: "Модель Dense 8L v22_pure", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
     { key: "compile", label: "Ініціалізація", state: "wait", received: 0, total: 0, started: 0, elapsed: 0, cached: false },
   ];
   const stageMap = new Map(stages.map((s) => [s.key, s]));
@@ -548,6 +565,7 @@ code {
     stageNodes.set(s.key, {
       li,
       mark: li.children[0],
+      label: li.children[1],
       fill: li.children[2].firstElementChild,
       meta: li.children[3],
     });
@@ -559,6 +577,7 @@ code {
 
   function drawStage(s) {
     const n = stageNodes.get(s.key);
+    n.label.textContent = s.label;
     n.li.className = s.state === "run" ? "run" : s.state === "done" ? "done" : "";
     if (s.state === "wait") {
       n.mark.textContent = "·";
@@ -590,7 +609,14 @@ code {
   function updateStage(msg) {
     const s = stageMap.get(msg.key);
     if (!s) return;
-    if (msg.state === "run" && s.state !== "run") s.started = performance.now();
+    if (msg.label) s.label = msg.label;
+    if (msg.state === "wait") {
+      s.received = 0; s.total = 0; s.started = 0; s.elapsed = 0; s.cached = false;
+    }
+    if (msg.state === "run" && s.state !== "run") {
+      s.started = performance.now();
+      s.received = 0; s.total = 0; s.cached = false;
+    }
     if (msg.state === "done" && s.state !== "done") s.elapsed = s.started ? performance.now() - s.started : 0;
     s.state = msg.state;
     if (typeof msg.received === "number") s.received = msg.received;
@@ -601,6 +627,10 @@ code {
 
   // --- state ---
   let ready = false;
+  let loading = false;
+  let activeModelId = new URLSearchParams(location.search).get("model") || "dense8l";
+  if (!["dense8l", "discdepth12l", "discdepth8l"].includes(activeModelId)) activeModelId = "dense8l";
+  let activeModelSpec = null;
   let mode = "acute";
   let requestId = 0;
   let lastStressed = "";
@@ -610,11 +640,41 @@ code {
   let activeCatId = (window.STRESSOR_EXAMPLES && window.STRESSOR_EXAMPLES[0].id) || "lex";
   let activeExampleText = "";
   const UK_VOWELS = new Set(["а", "е", "є", "и", "і", "ї", "о", "у", "ю", "я", "А", "Е", "Є", "И", "І", "Ї", "О", "У", "Ю", "Я"]);
-  // Map<detailIndex, number | null | undefined>: key present => word flagged; value => chosen vowel idx (or null for unstressed, undefined if unspecified)
   const reportSelections = new Map();
   let reportedKey = "";
 
-  // --- format selector ---
+  function setModelButtonsState() {
+    for (const b of modelBtns) {
+      b.setAttribute("aria-pressed", String(b.dataset.model === activeModelId));
+      b.disabled = loading;
+    }
+  }
+
+  function applyModelMeta(spec) {
+    if (!spec) return;
+    activeModelSpec = spec;
+    at("f-params").textContent = String(spec.parameters).replace(/\B(?=(\d{3})+$)/g, "\u00A0");
+    at("f-arch").textContent = spec.arch_desc || "";
+    at("f-size").textContent = `${(spec.model_bytes / 1e6).toFixed(1)} МБ`;
+    at("f-bench").textContent = `${spec.uksb} / ${(spec.unlp || "").split(" / ")[0]}`;
+    at("f-bench-desc").textContent = spec.bench_desc || "";
+    modelSummaryEl.innerHTML = `<strong>${escapeHtml(spec.name)}:</strong> ${escapeHtml(spec.summary || "")}`;
+    resultTitle.textContent = `Результат — ${spec.short} (наголошені голосні підсвічені)`;
+  }
+
+  function switchModel(nextId) {
+    if (loading || nextId === activeModelId) return;
+    activeModelId = nextId;
+    ready = false;
+    loading = true;
+    setModelButtonsState();
+    runBtn.disabled = true;
+    runBtn.textContent = "Завантаження…";
+    statusEl.textContent = "Перемикання моделі…";
+    worker.postMessage({ type: "load", modelId: activeModelId });
+  }
+  for (const b of modelBtns) b.addEventListener("click", () => switchModel(b.dataset.model));
+
   function chooseMode(next) {
     mode = next;
     for (const b of formatBtns) b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
@@ -622,7 +682,6 @@ code {
   }
   for (const b of formatBtns) b.addEventListener("click", () => chooseMode(b.dataset.mode));
 
-  // --- categories & examples ---
   const categories = window.STRESSOR_EXAMPLES || [];
   function renderCategories() {
     for (const cat of categories) {
@@ -664,9 +723,8 @@ code {
   }
   renderCategories();
 
-  // --- rendering highlighted output ---
   function escapeHtml(s) {
-    return s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
   function renderHighlighted(clean, details, curMode) {
@@ -713,7 +771,6 @@ code {
     }
   }
 
-  // --- inference trigger ---
   function triggerStress() {
     if (!ready) return;
     const text = inputEl.value;
@@ -722,13 +779,7 @@ code {
       return;
     }
     requestId++;
-    worker.postMessage({
-      type: "stress",
-      id: requestId,
-      text,
-      mode,
-      includeMono: false,
-    });
+    worker.postMessage({ type: "stress", id: requestId, text, mode, includeMono: false });
   }
 
   runBtn.addEventListener("click", triggerStress);
@@ -746,9 +797,9 @@ code {
     reportFixesEl.innerHTML = "";
     reportFixesEl.hidden = true;
     reportStatusEl.className = "report-status";
-    reportStatusEl.textContent = "Надсилається лише цей приклад після натискання кнопки.";
+    reportStatusEl.textContent = "Відкриється форма GitHub Issue із цим прикладом (нічого не надсилається автоматично).";
     reportSendBtn.disabled = false;
-    reportSendBtn.textContent = "Надіслати";
+    reportSendBtn.textContent = "Відкрити Issue";
   }
 
   function renderReportFixes() {
@@ -765,7 +816,6 @@ code {
       const lbl = document.createElement("span");
       lbl.textContent = `${markWord(d.surface, d.stressIdx)} →`;
       row.appendChild(lbl);
-
       const vowelIdxs = [];
       for (let i = 0; i < d.surface.length; i++) {
         if (UK_VOWELS.has(d.surface[i])) vowelIdxs.push(i);
@@ -793,7 +843,6 @@ code {
         renderReportFixes();
       });
       row.appendChild(noStress);
-
       reportFixesEl.appendChild(row);
     }
     reportFixesEl.hidden = false;
@@ -824,76 +873,46 @@ code {
     const willOpen = reportPanel.hidden;
     reportPanel.hidden = !willOpen;
     if (willOpen) {
-      const curKey = `${lastResult.clean}|||${lastResult.stressed}`;
-      if (reportedKey !== curKey) {
-        resetReportPanel();
-      }
+      const curKey = `${lastResult.modelId}|||${lastResult.clean}|||${lastResult.stressed}`;
+      if (reportedKey !== curKey) resetReportPanel();
       renderReportWords();
       renderReportFixes();
     }
   });
+  reportCloseBtn.addEventListener("click", () => { reportPanel.hidden = true; });
 
-  reportCloseBtn.addEventListener("click", () => {
-    reportPanel.hidden = true;
-  });
-
-  reportSendBtn.addEventListener("click", async () => {
+  reportSendBtn.addEventListener("click", () => {
     if (!lastResult) return;
-    const corrections = [];
+    const corrLines = [];
+    let firstWord = "";
     for (const [dIdx, chosen] of reportSelections.entries()) {
       const d = lastResult.details[dIdx];
       if (!d) continue;
-      const item = {
-        word_index: dIdx,
-        surface: d.surface,
-        pred_idx: d.stressIdx,
-        pred: markWord(d.surface, d.stressIdx),
-      };
+      const pred = markWord(d.surface, d.stressIdx);
+      if (!firstWord) firstWord = d.surface;
       if (chosen !== undefined) {
-        item.expected_idx = chosen;
-        item.expected = chosen === null ? d.surface : markWord(d.surface, chosen);
-      }
-      corrections.push(item);
-    }
-    const payload = {
-      v: "v17-fp32",
-      clean: lastResult.clean.slice(0, 2000),
-      stressed: lastResult.stressed.slice(0, 2400),
-      mode,
-      corrections,
-      note: reportNoteEl.value.trim().slice(0, 400),
-    };
-
-    reportSendBtn.disabled = true;
-    reportSendBtn.textContent = "Надсилаємо…";
-    reportStatusEl.className = "report-status";
-    reportStatusEl.textContent = "Зберігаємо репорт…";
-
-    try {
-      const res = await fetch("/api/report", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      if (res.ok) {
-        reportedKey = `${lastResult.clean}|||${lastResult.stressed}`;
-        reportSendBtn.textContent = "Надіслано ✓";
-        reportStatusEl.className = "report-status ok";
-        reportStatusEl.textContent = "Дякуємо! Приклад збережено для покращення моделі.";
-      } else if (res.status === 429) {
-        reportSendBtn.disabled = false;
-        reportSendBtn.textContent = "Надіслати";
-        reportStatusEl.className = "report-status err";
-        reportStatusEl.textContent = "Забагато запитів — спробуйте за хвилину.";
+        const exp = chosen === null ? `${d.surface} (без наголосу)` : markWord(d.surface, chosen);
+        corrLines.push(`- \`${pred}\` → \`${exp}\``);
       } else {
-        throw new Error(`HTTP ${res.status}`);
+        corrLines.push(`- \`${pred}\``);
       }
-    } catch {
-      reportSendBtn.disabled = false;
-      reportSendBtn.textContent = "Надіслати";
-      reportStatusEl.className = "report-status err";
-      reportStatusEl.textContent = "Не вдалося надіслати репорт (перевірте з’єднання).";
     }
+    const note = reportNoteEl.value.trim().slice(0, 400);
+    const corrBlock = corrLines.length ? `\n\n**Позначені слова:**\n${corrLines.join("\n")}` : "";
+    const noteBlock = note ? `\n\n**Коментар / очікуваний варіант:**\n${note}` : "";
+    const repoUrl = (activeModelSpec && activeModelSpec.gh) || "https://github.com/skypro1111/lilstressor-uk";
+    const ver = (activeModelSpec && activeModelSpec.version) || activeModelId;
+    const title = `[stressor/${activeModelId}] ${firstWord || lastResult.clean.slice(0, 60)}`;
+    const body =
+      `**Модель:** \`${ver}\` (HF Space WASM)\n\n` +
+      `**Вхідний текст:**\n\`\`\`\n${lastResult.clean.slice(0, 1500)}\n\`\`\`\n\n` +
+      `**Вивід моделі:**\n\`\`\`\n${lastResult.stressed.slice(0, 2000)}\n\`\`\`` +
+      `${corrBlock}${noteBlock}\n`;
+    const url = `${repoUrl}/issues/new?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+    window.open(url, "_blank", "noopener,noreferrer");
+    reportedKey = `${lastResult.modelId}|||${lastResult.clean}|||${lastResult.stressed}`;
+    reportStatusEl.className = "report-status ok";
+    reportStatusEl.textContent = "Відкрито форму GitHub Issue у новій вкладці.";
   });
 
   copyBtn.addEventListener("click", async () => {
@@ -921,10 +940,11 @@ code {
     debounceTimer = setTimeout(triggerStress, 120);
   });
 
-  // --- worker wiring ---
   const qThreads = new URLSearchParams(location.search).get("threads");
-  const worker = new Worker("worker.js?v=11" + (qThreads ? "&threads=" + Number(qThreads) : ""));
+  const worker = new Worker(withSign("worker.js?v=22" + (qThreads ? "&threads=" + Number(qThreads) : "")));
 
+  loading = true;
+  setModelButtonsState();
   stages.forEach(drawStage);
   updateStage({ key: "engine", state: "run" });
   const ticking = setInterval(() => {
@@ -936,24 +956,21 @@ code {
     if (msg.type === "stage") {
       updateStage(msg);
     } else if (msg.type === "ready") {
-      clearInterval(ticking);
+      loading = false;
       ready = true;
+      activeModelId = msg.modelId || activeModelId;
       activeThreads = msg.threads || 1;
-      if (msg.parameters) {
-        at("f-params").textContent = String(msg.parameters).replace(/\B(?=(\d{3})+$)/g, "\u00A0");
-      }
-      if (msg.modelBytes) {
-        at("f-size").textContent = `${(msg.modelBytes / 1e6).toFixed(1)} МБ`;
-      }
+      setModelButtonsState();
+      applyModelMeta(msg.modelSpec);
       runBtn.disabled = false;
       runBtn.textContent = "Розставити наголоси";
       statusEl.textContent =
-        `Готово за ${(msg.loadTime / 1000).toFixed(1)} с.` +
+        `${msg.modelSpec ? msg.modelSpec.short : activeModelId}: готово за ${(msg.loadTime / 1000).toFixed(1)} с.` +
         (activeThreads > 1 ? ` WASM-потоків: ${activeThreads}.` : " Однопотоковий WASM.");
       if (inputEl.value.trim()) triggerStress();
     } else if (msg.type === "done") {
       if (msg.id !== requestId) return;
-      const changed = !lastResult || lastResult.clean !== msg.clean || lastResult.stressed !== msg.stressed;
+      const changed = !lastResult || lastResult.modelId !== msg.modelId || lastResult.clean !== msg.clean || lastResult.stressed !== msg.stressed;
       lastResult = msg;
       lastStressed = msg.stressed;
       if (changed) {
@@ -966,11 +983,12 @@ code {
       at("m-words").textContent = String(msg.wordCount);
       const wps = msg.elapsedMs > 0 ? Math.round((msg.wordCount / msg.elapsedMs) * 1000) : 0;
       at("m-wps").textContent = `${wps} сл/с`;
-      at("m-runtime").textContent = `WASM ${activeThreads}T`;
+      at("m-runtime").textContent = `${activeModelSpec ? activeModelSpec.id : activeModelId} · ${activeThreads}T`;
       resultCard.hidden = false;
       window.__lastStressResult = msg;
     } else if (msg.type === "error") {
-      clearInterval(ticking);
+      loading = false;
+      setModelButtonsState();
       statusEl.textContent = "Помилка: " + msg.message;
       runBtn.disabled = !ready;
     }
@@ -978,10 +996,16 @@ code {
 
   worker.onerror = (event) => {
     clearInterval(ticking);
-    statusEl.textContent = "Не вдалося запустити worker: " + event.message;
+    loading = false;
+    setModelButtonsState();
+    statusEl.textContent = "Не вдалося запустити worker: " + (event.message || "перевірте доступ / оновіть сторінку");
+  };
+  worker.onmessageerror = () => {
+    clearInterval(ticking);
+    statusEl.textContent = "Помилка обміну даними з worker.";
   };
 
-  worker.postMessage({ type: "load" });
+  worker.postMessage({ type: "load", modelId: activeModelId });
 })();
 </script>
 </body>

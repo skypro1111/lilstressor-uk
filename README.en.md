@@ -1,193 +1,84 @@
-# lilstressor-uk
+# lilstressor-uk (`v22_pure` Dense 8L — Production Default)
 
 🌐 [Українська](README.md) · **English**
 
-**Pure-neural Ukrainian word stress model** — 22.6M parameters, **zero dictionaries**, **zero morphological analyzers**, **zero `<unk>` tokens**, reaching **80.94% Official Macro-F1** (**87.44% PR#3**, **92.91% heteronym accuracy**) on the **UNLP 2025 Ukrainian Word Stress** benchmark in strict single-stress TTS mode. Runs in **8.6 ms/sentence on 1 CPU thread** (5.2 ms on 4 threads) via ONNX Runtime, or **100% locally in the browser** via WebAssembly SIMD.
+**Pure-neural production Ukrainian lexical stress model** — `22.61M` parameters (`22.59M` inference graph), **zero dictionaries**, **zero morphological analyzers**, **zero `<unk>` tokens**.
 
-- **Live Browser Demo (100% client-side WASM):** [stressor.skravchenko.dev](https://stressor.skravchenko.dev/) · [Hugging Face Space](https://huggingface.co/spaces/skypro1111/lilstressor-uk)
-- **Pretrained Weights (ONNX FP32 + PyTorch):** [huggingface.co/skypro1111/lilstressor-uk](https://huggingface.co/skypro1111/lilstressor-uk) (`Apache-2.0`)
-- **Open Benchmark (`UK-StressBench v1`):** [github.com/skypro1111/uk-stressbench](https://github.com/skypro1111/uk-stressbench) · [HF Dataset](https://huggingface.co/datasets/skypro1111/uk-stressbench)
+Release **`v22_pure`** (100% drop-in ONNX compatible with `v17` and `v21`) achieves **`96.37%` UK-StressBench v1.0.2**, **`82.42%` strict cross-sentence Discourse Pair (`+29.09 pp` over `v17`!)**, **`99.77%` OOV/toponyms/neologisms (439/440)**, and **`81.36%` UNLP 2025 Official Macro-F1 (`87.46%` PR#3)** in strict single-stress TTS mode. Runs in **`12.4 ms/sentence` (4-thread Xeon CPU)** via ONNX Runtime or **100% client-side in the browser** via WebAssembly SIMD.
+
+> **Which model should I choose?**
+> - **`skypro1111/lilstressor-uk`** *(this repo — default production model)*: classic `Dense 8L` architecture, fastest on 4-thread CPU (`12.4 ms`), 100% drop-in compatible with `pip install lilstressor-uk`, Rust, and WASM, top on **UK-StressBench (`96.37%`)** and **Discourse Pair (`82.42%`)**.
+> - **[`skypro1111/lilstressor-uk-discdepth`](https://github.com/skypro1111/lilstressor-uk-discdepth)** *(research / deep `12L` architecture, `23.28M`)*: `SentenceTopicBus` + weight-tied recurrent depth `[L2..L5] × 2`, best on **UNLP 2025 (`83.00%` / `89.21%` PR#3 — outperforming even the `767M` 2-teacher ensemble!)**, `Longtail` (`97.81%`), and `Short` (`99.69%`).
+
+- **Live Browser Demo (switch between `Dense 8L` & `DiscDepth`):** [Hugging Face Space](https://huggingface.co/spaces/skypro1111/lilstressor-uk) · [stressor.skravchenko.dev](https://stressor.skravchenko.dev/)
+- **Model Weights (ONNX FP32 + PyTorch):** [huggingface.co/skypro1111/lilstressor-uk](https://huggingface.co/skypro1111/lilstressor-uk) (`Apache-2.0`)
+- **Research Architecture (`Discourse-Depth 12L`):** [github.com/skypro1111/lilstressor-uk-discdepth](https://github.com/skypro1111/lilstressor-uk-discdepth) · [HF](https://huggingface.co/skypro1111/lilstressor-uk-discdepth)
+- **Active Teachers (`v22`):** [`modern-liberta-large-uk-stressor`](https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor) (`410.1M`, `98.88%` UKSB) · [`roberta-wechsel-large-uk-stressor`](https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor) (`356.7M`, `98.44%` UKSB)
+- **Open Benchmark (`UK-StressBench v1.0.2`):** [github.com/skypro1111/uk-stressbench](https://github.com/skypro1111/uk-stressbench) · [HF Dataset](https://huggingface.co/datasets/skypro1111/uk-stressbench)
 - **Open Training Dataset:** [huggingface.co/datasets/skypro1111/uk-stress-dataset](https://huggingface.co/datasets/skypro1111/uk-stress-dataset) (`CC-BY-SA-4.0`)
-- **Code License:** `MIT`
-- **Sibling Projects:** [lilnormalizer-uk](https://github.com/skypro1111/lilnormalizer-uk) · [lilnormalizer-uk-rs](https://github.com/skypro1111/lilnormalizer-uk-rs) · [liltts](https://github.com/skypro1111/liltts)
+- **Archived Teachers (`v16`, deprecated):** [`xlmr-large-uk-stressor`](https://huggingface.co/skypro1111/xlmr-large-uk-stressor) · [`lapa-12b-uk-stressor-lora`](https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora)
 
 ---
 
-## Why This Exists
-
-Ukrainian word stress is mobile and lexical: changing a single stressed vowel changes meaning or grammatical case (*за'мок* "castle" vs *замо'к* "lock", *му'ка* "torment" vs *мука'* "flour", *на'йму* "rent/lease" vs *найму'* "I will hire", *ві'кна* nom. pl. vs *вікна'* gen. sg.).
-
-Existing solutions usually hit one of two walls:
-1. **Dictionary + rule / morphological-tagger hybrids:** require external lexicons and morphological pipelines, struggle with out-of-vocabulary words, surnames, neologisms, typos (`ґ/г`), and cross-sentence discourse context, or emit multiple stress marks on ambiguous words (unusable directly in TTS).
-2. **Large multilingual Transformers (560M–12B params):** accurate on homographs, but too slow and heavy for real-time CPU TTS pipelines, edge devices, or browser execution.
-
-`lilstressor-uk` is a single non-autoregressive 22.6M-parameter neural network trained directly on raw UTF-8 text:
-- **Zero external preprocessing:** deterministic UTF-8 character tokenizer + FNV-1a word/n-gram hashing preserves 100% of punctuation, capitalization, whitespace, and non-Ukrainian spans losslessly.
-- **Strict single-stress TTS output:** always predicts one clean stressed vowel per multisyllabic Ukrainian word (never inflates benchmarks with multi-stress hacks).
-- **25× smaller than XLM-RoBERTa-Large (560M)** while capturing **95.4% of its UNLP Official Macro-F1** and running in **~8.6 ms on 1 CPU thread** (no PyTorch required).
-
----
-
-## Quickstart
-
-### Installation
+## Quick Start
 
 ```bash
-# Lightweight CPU inference via ONNX Runtime (NO PyTorch required)
+# Lightweight CPU inference via ONNX Runtime (NO PyTorch)
 pip install "git+https://github.com/skypro1111/lilstressor-uk.git#egg=lilstressor-uk[onnx]"
 
 # PyTorch inference (CPU / CUDA / MPS)
 pip install "git+https://github.com/skypro1111/lilstressor-uk.git#egg=lilstressor-uk[pytorch]"
-
-# Full development / training / export environment
-git clone https://github.com/skypro1111/lilstressor-uk.git
-cd lilstressor-uk
-pip install -e ".[all]"
 ```
-
-### Pure-ONNX Inference (Recommended for CPU / Production)
 
 ```python
 from lilstressor import OnnxStressor
 
 stressor = OnnxStressor.from_pretrained("skypro1111/lilstressor-uk", threads=1)
-
-text = "Вони підійшли до високих стін старого замку, а ключ від замку загубився."
-print(stressor.stress(text))
-# -> Вони́ підійшли́ до висо́ких стін старо́го за́мку, а ключ від замку́ загуби́вся.
-
-# Custom stress marker (e.g. '+' after or before the vowel)
-print(stressor.stress("Договір найму.", mark="+"))
-# -> Догові+р на+йму.
-
-# Batched inference
-out = stressor.stress_batch([
-    "На волі запрягли плуг.",
-    "На велику катаюсь щодня.",
-    "Роботу потрібне джерело енергії.",
-])
-
-# Per-word confidence & top-2 stress alternatives (useful for homograph inspection)
-info = stressor.analyze("Стіни старого замку.")
-for w in info["words"]:
-    print(w["surface"], w["stress_idx"], w["confidence"], w["top2"])
-```
-
-### PyTorch Inference (CPU / CUDA / MPS)
-
-```python
-from lilstressor import Stressor
-
-stressor = Stressor.from_pretrained("skypro1111/lilstressor-uk", device="auto")
-print(stressor.stress("Це була справжня мука, але біла мука закінчилася."))
-```
-
-### CLI
-
-```bash
-# Single sentence (defaults to ONNX Runtime, 1 thread)
-lilstress "Вони підійшли до високих стін старого замку."
-
-# Custom marker & multi-threading
-lilstress --mark "+" --threads 4 "Договір найму підписали вранці."
-
-# JSON output with per-word probabilities and top-2 alternatives
-lilstress --analyze "На велику катаюсь щодня."
-
-# Stream from stdin
-cat sentences.txt | lilstress > stressed.txt
+print(stressor.stress("Вони підійшли до високих стін старого замку, а ключ від замку загубився."))
 ```
 
 ---
 
-## Benchmarks
+## Full Ecosystem Benchmarks (`skypro1111`)
 
-All results below are evaluated in **strict single-stress TTS mode** (one stressed vowel per multisyllabic word, zero benchmark leakage).
+All metrics below are measured in **strict single-stress TTS mode** (`0` multi-stress violations, `0` benchmark leakage).
 
-### 1. UNLP 2025 Ukrainian Word Stress Benchmark
+### 1. `UK-StressBench v1.0.2` (2,921 sentences, 7 orthogonal suites) + `XRay-Dev20`
 
-| Model | Params | Mode | Official Macro-F1 | PR#3 Macro-F1 (Doublet-Aware) | Perfect Heteronyms | Heteronym Acc | Word Acc | Unambiguous Acc | Sentence Acc |
-|---|---:|---|---:|---:|---:|---:|---:|---:|---:|
-| **`lilstressor-uk` (v17)** | **22.6M** | Pure neural (single-stress) | **80.94%** | **87.44%** | **124 / 158** | **92.91%** | **97.10%** | **99.46%** | **77.68%** |
-| `lilstressor-uk` v14 (prev) | 22.6M | Pure neural (single-stress) | 79.56% | 85.99% | 123 / 158 | 92.69% | 97.24% | 99.48% | 78.07% |
-| `lilstressor-uk` v12 (prev prod) | 22.6M | Pure neural (single-stress) | 73.15% | 79.61% | 109 / 158 | 90.51% | 97.10% | 99.55% | 76.41% |
-| *XLM-R Large teacher (ref)* | *560M* | *Distillation teacher* | *84.85%* | *90.90%* | *133 / 158* | *94.44%* | *97.27%* | *99.24%* | *79.24%* |
-| *Lapa 12B teacher (ref)* | *12B* | *Distillation teacher* | *82.79%* | *88.95%* | *127 / 158* | *94.11%* | *97.57%* | *99.25%* | *80.70%* |
+| Model / Repository | Role | Params | **Composite** | Head mF1 | Long mF1 | Short | **Disc Pair** | Unamb | **OOV** | Rob | XRay-20 | ONNX CPU 1T/4T *(Xeon)* |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| **[`lilstressor-uk`](https://huggingface.co/skypro1111/lilstressor-uk) (Dense 8L `v22_pure`)** ★ | **Prod default** | `22.61M` | **`96.37%`** | `99.47%` | `97.29%` | `99.38%` | **`82.42%`** | `99.86%` | **`99.77%`** | `99.58%` | **`99.37%`** | `24.5 / 12.4 ms` |
+| **[`lilstressor-uk-discdepth`](https://huggingface.co/skypro1111/lilstressor-uk-discdepth) (`12L` / `ee0.05`)** | Research `v22_pure` | `23.28M` | **`96.36%`** | `99.47%` | **`97.81%`** | **`99.69%`** | `81.21%` | **`99.90%`** | **`99.77%`** | `99.58%` | **`99.37%`** | `30.2 / 16.8 ms` |
+| **[`lilstressor-uk-discdepth`](https://huggingface.co/skypro1111/lilstressor-uk-discdepth) (`8L_fast`)** | Research `v22_pure` | `23.28M` | `96.18%` | `99.47%` | **`97.81%`** | **`99.69%`** | `80.00%` | **`99.90%`** | **`99.77%`** | `99.58%` | `99.30%` | **`23.4 / 13.9 ms`** |
+| **[`modern-liberta-large-uk-stressor`](https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor) (`v22`)** | Teacher 1 | `410.1M` | **`98.88%`** | **`100.00%`** | `99.27%` | **`100.00%`** | **`94.55%`** | `99.96%` | `99.32%` | `99.16%` | — | GPU (`bf16`) |
+| **[`roberta-wechsel-large-uk-stressor`](https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor) (`v22`)** | Teacher 2 | `356.7M` | `98.44%` | `99.65%` | **`99.58%`** | `99.38%` | `92.73%` | `99.94%` | `98.86%` | **`100.00%`** | — | GPU (`bf16`) |
+| *`v22` 2-Teacher Ensemble (`0.65` + `0.35`)* | *Distillation* | *`766.8M`* | ***`99.00%`*** | ***`100.00%`*** | *`99.27%`* | ***`100.00%`*** | ***`95.15%`*** | ***`99.98%`*** | *`99.55%`* | *`99.16%`* | ***`99.58%`*** | *GPU (`bf16`)* |
+| *`lilstressor-uk v21` (prev release)* | *Legacy `v21`* | *`22.61M`* | *`94.93%`* | *`99.12%`* | *`98.44%`* | *`98.45%`* | *`73.94%`* | *`99.88%`* | *`97.95%`* | *`100.00%`* | *`99.09%`* | *`25.0 / 13.9 ms`* |
+| *`lilstressor-uk v17` (baseline prod)* | *Legacy `v17`* | *`22.61M`* | *`90.15%`* | *`97.31%`* | *`95.57%`* | *`98.45%`* | *`53.33%`* | *`99.57%`* | *`95.23%`* | *`99.16%`* | *`97.55%`* | — |
+| *[`xlmr-large-uk-stressor`](https://huggingface.co/skypro1111/xlmr-large-uk-stressor) (v1.0)* | *Archived `v16`* | *`560M`* | *`93.59%`* | *`99.16%`* | *`97.40%`* | *`99.07%`* | *`74.55%`* | *`99.48%`* | *`92.27%`* | *`96.20%`* | — | *GPU (`bf16`)* |
+| *[`lapa-12b-uk-stressor-lora`](https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora) (v1.0)* | *Archived `v16`* | *`12B`* | *`93.69%`* | *`97.88%`* | *`97.08%`* | *`99.38%`* | *`78.79%`* | *`99.51%`* | *`90.45%`* | *`98.31%`* | — | *GPU (NF4)* |
 
-> **Note on UNLP 2025 Official vs PR#3 Macro-F1:** The original UNLP 2025 evaluator penalizes single-stress models whenever a reference word carries two optional stress marks (normative doublets). PR#3 evaluates the same predictions while accepting any single valid stress on doublets. `lilstressor-uk` clears **80.94%** even under the stricter unmodified Official metric.
+### 2. `UNLP 2025` Ukrainian Word Stress Benchmark (1,026 sentences)
 
-### 2. `UK-StressBench v1` (2,921 items, 7,371 targets, 7 orthogonal suites)
-
-Full multi-axis benchmark without UNLP doublet artifacts: [github.com/skypro1111/uk-stressbench](https://github.com/skypro1111/uk-stressbench).
-
-| Model | Composite | Head mF1 *(Pair)* | Longtail mF1 *(Pair)* | Short | Discourse Pair *(Tgt)* | Unambig *(Word / Sent EM)* | OOV / Names | Robustness |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| **`lilstressor-uk` (v17, 22.6M)** | **89.67%** | **97.31%** *(95.7%)* | **95.57%** *(92.2%)* | **98.45%** | **52.73%** *(76.1%)* | **99.40%** *(**99.41%** / **94.11%**)* | **92.73%** | **98.73%** |
-| *Lapa 12B teacher (ref)* | *93.69%* | *97.88% (96.4%)* | *97.08% (95.3%)* | *99.38%* | *78.79% (89.1%)* | *99.51% (99.03% / 90.11%)* | *90.45%* | *98.31%* |
-| *XLM-R Large teacher (ref)* | *93.59%* | *99.16% (99.0%)* | *97.40% (95.7%)* | *99.07%* | *74.55% (87.0%)* | *99.48% (99.05% / 90.53%)* | *92.27%* | *96.20%* |
-
-### 3. Generalization, OOV & Cross-Sentence Benchmarks
-
-| Benchmark | Split / Scope | Metric | `lilstressor-uk` (v17) |
-|---|---|---|---:|
-| **Multi-domain test (`test_v3p`)** | 9,997 sentences (96.5k words) | Word Acc / Sentence EM | **98.93% / 90.60%** |
-| **Multi-domain test (`test_v3p`)** | Lexical / Grammatical homographs | Accuracy | **93.51% / 95.48%** |
-| **Held-out OOV lemmas (`test_v3p`)** | 3,257 unseen-lemma tokens | OOV Accuracy | **91.28%** |
-| **Gold homographs (`gold_v3p`)** | 3,000 sentences (193 forms) | Target Acc / Macro-F1 | **93.79% / 85.27%** |
-| **Cross-sentence backward** | 80 minimal pairs (anaphora, 2-sent bridge, dialogue) | Target Acc / Strict Pair Acc | **84.0% / 67.5%** |
-| **Cross-sentence lookahead** | 22 minimal pairs (cataphora, 2-sent bridge) | Target Acc / Strict Pair Acc | **86.4% / 72.7%** |
-
-### 4. CPU & Browser Inference Speed
-
-Measured on Apple Silicon (20-word realistic Ukrainian TTS sentences, FP32 ONNX `90.9 MB`, exact PyTorch parity `max_abs_diff = 1.81e-5`, 0 differing outputs):
-
-| Runtime | Threads | p50 Latency | p95 Latency | Notes |
-|---|---:|---:|---:|---|
-| **ONNX Runtime CPU** | 1 | **8.61 ms** | **9.34 ms** | Zero PyTorch (`pip install lilstressor-uk[onnx]`) |
-| **ONNX Runtime CPU** | 4 | **5.16 ms** | **7.57 ms** | ~190 sentences/sec |
-| **Browser WASM SIMD** | 4 | **~10.4 ms** | — | Live at [stressor.skravchenko.dev](https://stressor.skravchenko.dev/) |
-| PyTorch CPU | 1 | 25.23 ms | 28.56 ms | Reference PyTorch eager mode |
+| Model | Params | **Official Macro-F1** | **PR#3 Macro-F1** | Heteronym Acc | Unambiguous Acc |
+|---|---:|---:|---:|---:|---:|
+| **[`lilstressor-uk`](https://huggingface.co/skypro1111/lilstressor-uk) (Dense 8L `v22_pure`)** ★ | `22.61M` | **`81.36%`** | **`87.46%`** | `93.13%` | **`99.55%`** |
+| **[`lilstressor-uk-discdepth`](https://huggingface.co/skypro1111/lilstressor-uk-discdepth) (`12L` / `ee0.05` / `8L_fast`)** | `23.28M` | **`83.00%`** | **`89.21%`** | **`93.57%`** | `99.46%` *(8L: `99.48%`)* |
+| **[`modern-liberta-large-uk-stressor`](https://huggingface.co/skypro1111/modern-liberta-large-uk-stressor) (`v22`)** | `410.1M` | `82.41%` | — | `94.00%` | `99.61%` |
+| **[`roberta-wechsel-large-uk-stressor`](https://huggingface.co/skypro1111/roberta-wechsel-large-uk-stressor) (`v22`)** | `356.7M` | `82.71%` | — | `94.00%` | `99.48%` |
+| *`v22` 2-Teacher Ensemble (`0.65` + `0.35`)* | *`766.8M`* | *`82.72%`* | — | *`94.00%`* | *`99.61%`* |
+| *`lilstressor-uk v21` (prev release)* | *`22.61M`* | *`78.63%`* | *`84.88%`* | *`92.37%`* | *`99.55%`* |
+| *`lilstressor-uk v17` (baseline prod)* | *`22.61M`* | *`80.94%`* | *`87.44%`* | *`92.91%`* | *`99.46%`* |
+| *[`xlmr-large-uk-stressor`](https://huggingface.co/skypro1111/xlmr-large-uk-stressor) (Archived `v16`)* | *`560M`* | *`84.85%`* | *`90.90%`* | *`94.44%`* | *`99.24%`* |
+| *[`lapa-12b-uk-stressor-lora`](https://huggingface.co/skypro1111/lapa-12b-uk-stressor-lora) (Archived `v16`)* | *`12B`* | *`82.79%`* | *`88.95%`* | *`94.11%`* | *`99.25%`* |
 
 ---
 
-## Architecture
+## Acknowledgments & License
 
-`lilstressor-uk` is a single-pass non-autoregressive word-and-character neural network (`22.6M` total / `22.59M` inference-only params):
+Thanks to **[Goader](https://huggingface.co/Goader)** (`Goader/modern-liberta-large`), **[Benjamin Minixhofer](https://huggingface.co/benjamin)** (`benjamin/roberta-large-wechsel-ukrainian`), and **[Lapa LLM](https://huggingface.co/lapa-llm)** (`lapa-v0.1.2-instruct`, v16 generation).
 
-1. **Zero-Dict Tokenizer (`lilstressor/vocab.py`):** Deterministic UTF-8 splitter with 256 byte-fallback IDs (zero `<unk>`), preserving exact character offsets for 100% lossless mark insertion.
-2. **Word Representations:**
-   - **CharWordEncoder:** 3-layer residual character CNN (`d_char = 128`) + attention pooling -> captures suffixes, inflectional endings, and OOV morphology.
-   - **HashNgramEmbedder:** FNV-1a word hash (`65,536 × 64`) + char 3–5-gram hash (`65,536 × 64`) with heavy homograph hash dropout (`0.82`) during training so homographs must rely on context rather than static memorization.
-3. **Contextual Backbone (`8 layers`, `d_model = 384`, `n_heads = 6`, `d_ff = 768`):**
-   - **Differential Attention** with **QK-Norm** and **Multi-Scale RoPE** (local + global frequency bases for both immediate syntactic modifiers and cross-sentence discourse),
-   - **Depthwise Local Convolution** (`kernel = 5`) + **SwiGLU** FFN.
-4. **Multi-Scale FiLM Stress Head:**
-   - Fuses final-layer and mid-layer contextual states via a learned gate, modulates character representations with FiLM (`gamma, beta`), refines via 2 character conv blocks, and predicts logits over `[0..C-1]` vowels + `NO_STRESS` (for unstressed clitics and hyphenated compounds).
-5. **Training Recipe:**
-   - **Stage 1:** Contextual hidden-state distillation from raw pretrained `xlm-roberta-large` (preserving general Ukrainian lexical & world knowledge).
-   - **Stage 2:** Joint training on 1.21M leak-free sentences (balanced across 3,610 multi-sense homograph forms + contrastive minimal pairs + cross-sentence/lookahead discourse + short-clause cropping + `ґ->г` augmentation), 2.75M isolated lexicon replay forms, semantic anchor regularization, and soft-label KL distillation from a 560M XLM-R + 12B Lapa teacher ensemble.
-
----
-
-## Known Limitations
-
-- **Short 1–2 word fragments without syntactic cues:** Genuine homographs in isolation (e.g., standalone *"замку"*) cannot be disambiguated without context; the model falls back to its learned sense prior.
-- **Rare proper names & regional toponyms:** OOV accuracy is 91.3%, but uncommon surnames or niche foreign names can still receive a non-standard stress.
-- **Very long documents:** Sequences longer than 180 tokens are split cleanly at sentence boundaries, so discourse cues more than ~180 tokens away will not cross chunk boundaries.
-- **FP32 file size (~90.9 MB):** INT8/quantized Rust/WASM builds are planned as a follow-up optimization now that the quality target (>80% UNLP Official Macro-F1) is achieved.
-
----
-
-## Acknowledgments
-
-Special thanks to the **[Lapa LLM](https://huggingface.co/lapa-llm)** team for building and open-sourcing **[`lapa-v0.1.2-instruct`](https://huggingface.co/lapa-llm/lapa-v0.1.2-instruct)** — their 12B Ukrainian language model served as a core teacher in our distillation ensemble and played a key role in achieving strong homograph disambiguation and cross-sentence discourse understanding in `lilstressor-uk`.
-
----
-
-## Citation & License
-
-- **Code:** MIT License ([LICENSE](LICENSE))
-- **Model Weights:** Apache-2.0 (`skypro1111/lilstressor-uk`)
+- **Code:** `MIT` ([LICENSE](LICENSE)) · **Model Weights:** `Apache-2.0` (`skypro1111/lilstressor-uk`)
 
 ```bibtex
 @misc{kravchenko2026lilstressor,
